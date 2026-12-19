@@ -68,6 +68,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .chip .i{color:var(--mute);font-size:12px}
 .chip.down{opacity:.55}
 #round{position:absolute;top:14px;left:12px;font-family:Cinzel,serif;font-size:15px;color:var(--gold);background:var(--panel);padding:6px 10px;border-radius:8px;border:1px solid var(--line)}
+#loot{position:absolute;top:52px;left:12px;max-width:min(420px,45vw);font-size:13px;color:var(--mute);background:var(--panel);padding:5px 10px;border-radius:8px;border:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#loot b{color:var(--gold)}
 #topbtns{position:absolute;top:10px;right:10px;display:flex;gap:6px}
 #topbtns .btn{padding:6px 12px;min-height:38px;font-size:14px}
 #panel{position:absolute;left:10px;right:10px;bottom:10px;max-width:980px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
@@ -119,6 +121,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
  #panel{grid-template-columns:minmax(0,1fr) auto}
  #panel .me{grid-column:1/-1}
  #round{top:auto;bottom:calc(100% - 52px)}
+ #loot{top:112px;max-width:60vw}
  #order{top:52px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -146,6 +149,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 <div id="hud" class="hide">
  <div id="round"></div>
+ <div id="loot"></div>
  <div id="order"></div>
  <div id="topbtns"><button class="btn" id="logbtn">Log</button><button class="btn" id="helpbtn">How to play</button><button class="btn" id="restart">Restart</button></div>
  <div id="log"></div>
@@ -181,6 +185,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="level.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -192,25 +197,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmtD=a=>a[0]?`${a[0]}d${a[1]}${a[2]?(a[2]>0?'+':'')+a[2]:''}`:String(a[2]);
 
 /* ================= MAP ================= */
-const MAP=[
-"######################",
-"#......#.............#",
-"#.HH...#..g.......a..#",
-"#.HH...+.............#",
-"#......#....B....g...#",
-"#......#.............#",
-"###+####.............#",
-"#......#######+#######",
-"#......#.............#",
-"#..s...+.............#",
-"#......#.....O.......#",
-"#..s.o.#..g......o...#",
-"#......#.............#",
-"######################"];
+const MAP=LEVEL.map; // the dungeon layout, rooms, loot and props live in level.js
 const W=MAP[0].length,H=MAP.length;
-const isWall=(x,y)=>x<0||y<0||x>=W||y>=H||MAP[y][x]==='#';
+const isWall=(x,y)=>x<0||y<0||x>=W||y>=H||LEVEL.SOLID.includes(MAP[y][x]);
+const isBlock=(x,y)=>!isWall(x,y)&&LEVEL.BLOCK.includes(MAP[y][x]); // chests, tables, throne: block feet, not sight
+const roomAt=(x,y)=>LEVEL.rooms.find(R=>x>=R.r[0]&&x<=R.r[2]&&y>=R.r[1]&&y<=R.r[3]);
 const isDoor=(x,y)=>MAP[y]&&MAP[y][x]==='+';
-const room=(x,y)=>x>=8&&y<=6?'A':x<=6&&y>=7?'B':x>=8&&y>=8?'C':'S';
+const room=(x,y)=>(roomAt(x,y)||{id:'S'}).id;
 const wx=x=>x-W/2+.5, wz=y=>y-H/2+.5;
 
 /* ================= HEROES ================= */
@@ -329,7 +322,7 @@ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,2));
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c0806);scene.fog=new THREE.Fog(0x0c0806,30,70);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0c0806);scene.fog=new THREE.Fog(0x0c0806,40,95);
 const camera=new THREE.PerspectiveCamera(40,1,.1,200);
 const col=h=>new THREE.Color(h).convertSRGBToLinear();
 const mat=(h,o={})=>new THREE.MeshStandardMaterial({color:col(h),roughness:o.r??.6,metalness:o.m??0,emissive:o.e?col(o.e):new THREE.Color(0),emissiveIntensity:o.ei??1,flatShading:!!o.flat,side:o.side||THREE.FrontSide,transparent:!!o.t,opacity:o.o??1,map:o.map||null});
@@ -344,41 +337,47 @@ const paperTex=ctex(256,320,(g,w,h)=>{g.fillStyle='#e8dcc0';g.fillRect(0,0,w,h);
 // lights
 scene.add(new THREE.HemisphereLight(0xffe6c4,0x1a120c,.5));
 const sun=new THREE.DirectionalLight(0xffe0b0,1.05);sun.position.set(7,20,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-15,right:15,top:12,bottom:-12,near:1,far:50});sun.shadow.bias=-.0004;scene.add(sun);
+Object.assign(sun.shadow.camera,{left:-W/2-2,right:W/2+2,top:H/2+2,bottom:-H/2-2,near:1,far:60});sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;scene.add(sun);
 const fill=new THREE.DirectionalLight(0x8aa0ff,.18);fill.position.set(-10,8,-8);scene.add(fill);
 
 // table + board
-const table=new THREE.Mesh(new THREE.BoxGeometry(46,1,34),mat('#ffffff',{r:.75,map:woodTex}));table.position.y=-.62;table.receiveShadow=true;scene.add(table);
+const table=new THREE.Mesh(new THREE.BoxGeometry(W+24,1,H+20),mat('#ffffff',{r:.75,map:woodTex}));table.position.y=-.62;table.receiveShadow=true;scene.add(table);
 const board=new THREE.Mesh(new THREE.BoxGeometry(W+.6,.12,H+.6),mat('#2a221c',{r:.9}));board.position.y=-.06;board.receiveShadow=true;board.castShadow=true;scene.add(board);
-const floorCount=MAP.join('').replace(/#/g,'').length,wallCount=MAP.join('').replace(/[^#]/g,'').length;
+// board: floor tiles tinted per room, walls only where they face a floor, bare rock elsewhere
+const nearFloor=(x,y)=>{for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx>=0&&yy>=0&&xx<W&&yy<H&&MAP[yy][xx]!=='#')return true}return false};
+const floorCount=MAP.join('').replace(/#/g,'').length;let wallCount=0,rockCount=0;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]==='#'){if(nearFloor(x,y))wallCount++;else rockCount++}
 const tileGeo=new THREE.BoxGeometry(.97,.06,.97);
 const tiles=new THREE.InstancedMesh(tileGeo,mat('#ffffff',{r:.85,map:stoneTex}),floorCount);tiles.receiveShadow=true;
 const walls=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat('#ffffff',{r:.9,map:brickTex}),wallCount);walls.castShadow=true;walls.receiveShadow=true;
-{let fi=0,wi=0;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3();
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(isWall(x,y)){const hh=.62+Math.random()*.12;p.set(wx(x),hh/2,wz(y));s.set(1,hh,1);m4.compose(p,q,s);walls.setMatrixAt(wi,m4);const v=.75+Math.random()*.3;walls.setColorAt(wi++,new THREE.Color(v,v*.97,v*.93))}
- else{p.set(wx(x),.03,wz(y));q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.floor(Math.random()*4)*Math.PI/2);s.set(1,1,1);m4.compose(p,q,s);tiles.setMatrixAt(fi,m4);q.set(0,0,0,1);const v=.72+Math.random()*.2,door=isDoor(x,y);tiles.setColorAt(fi++,door?new THREE.Color(.75,.5,.3):new THREE.Color(v,v*.98,v*.94))}}}
-scene.add(tiles,walls);
+const caps=new THREE.InstancedMesh(new THREE.BoxGeometry(1.04,.08,1.04),mat('#6f685e',{r:.85}),wallCount);caps.castShadow=true;caps.receiveShadow=true;
+const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),mat('#3a332c',{r:.95,flat:1}),Math.max(1,rockCount*2));rock.receiveShadow=true;
+{let fi=0,wi=0,ri=0;let sd=11;const rr=()=>(sd=(sd*16807)%2147483647)/2147483647;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(MAP[y][x]==='#'){
+   if(nearFloor(x,y)){const hh=.66+rr()*.1;q.set(0,0,0,1);p.set(wx(x),hh/2,wz(y));s.set(1,hh,1);m4.compose(p,q,s);walls.setMatrixAt(wi,m4);const v=.72+rr()*.28;walls.setColorAt(wi,new THREE.Color(v,v*.97,v*.92));
+    p.set(wx(x),hh+.04,wz(y));s.set(1,1,1);m4.compose(p,q,s);caps.setMatrixAt(wi,m4);const cv=.8+rr()*.25;caps.setColorAt(wi++,new THREE.Color(cv,cv*.97,cv*.92))}
+   else for(let k=0;k<2;k++){q.setFromAxisAngle(new THREE.Vector3(rr(),rr(),rr()).normalize(),rr()*6);const sc=.45+rr()*.4;p.set(wx(x)+(rr()-.5)*.6,-.05+sc*.12,wz(y)+(rr()-.5)*.6);s.set(sc,sc*.5,sc);m4.compose(p,q,s);rock.setMatrixAt(ri,m4);const v=.6+rr()*.5;rock.setColorAt(ri++,new THREE.Color(v,v*.95,v*.9))}}
+  else{const R=roomAt(x,y),tn=R&&R.floor||[.7,.66,.6];p.set(wx(x),.03,wz(y));q.setFromAxisAngle(up,Math.floor(rr()*4)*Math.PI/2);s.set(1,1,1);m4.compose(p,q,s);tiles.setMatrixAt(fi,m4);
+   const v=.85+rr()*.25,door=isDoor(x,y);tiles.setColorAt(fi++,door?new THREE.Color(.75,.5,.3):new THREE.Color(tn[0]*v,tn[1]*v,tn[2]*v))}}
+ rock.count=Math.max(1,ri)}
+scene.add(tiles,walls,caps,rock);
 
 // props
 const props=new THREE.Group();scene.add(props);
 const torchLights=[];
-function torch(x,y,dx,dz){const g=new THREE.Group();const st=new THREE.Mesh(new THREE.CylinderGeometry(.03,.02,.25,6),mat('#3a2616'));st.rotation.z=.3*dx;st.rotation.x=-.3*dz;g.add(st);
- const fl=new THREE.Mesh(new THREE.ConeGeometry(.06,.16,8),mat('#ffb040',{e:'#ff8a20',ei:2}));fl.position.y=.18;g.add(fl);
- g.position.set(wx(x)+dx*.45,.75,wz(y)+dz*.45);props.add(g);const L=new THREE.PointLight(0xff9a40,1.1,7,2);L.position.set(wx(x)+dx*.3,1.05,wz(y)+dz*.3);scene.add(L);torchLights.push({L,fl,b:1.1,ph:Math.random()*9})}
-torch(0,3,1,0);torch(21,3,-1,0);torch(0,10,1,0);torch(21,10,-1,0);torch(11,0,0,1);torch(14,13,0,-1);
-function barrel(x,z,s=1){const b=new THREE.Mesh(new THREE.CylinderGeometry(.17*s,.15*s,.42*s,14),mat('#6a4527',{r:.8}));b.position.set(x,.24*s,z);b.castShadow=true;props.add(b);for(const yy of[.08,.34]){const r=new THREE.Mesh(new THREE.TorusGeometry(.165*s,.012,6,20),mat('#333',{m:.7,r:.4}));r.rotation.x=Math.PI/2;r.position.set(x,yy*s+.03,z);props.add(r)}}
-barrel(wx(1)-.25,wz(1)-.25);barrel(wx(1)+.05,wz(1)-.3,.85);barrel(wx(20)+.25,wz(12)+.25);barrel(wx(8)-.25,wz(12)+.25);
-{const ch=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(.5,.28,.32),mat('#7a4a22',{r:.7}));b.position.y=.17;ch.add(b);const l=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.5,12,1,false,0,Math.PI),mat('#8a5a2a'));l.rotation.z=Math.PI/2;l.position.y=.31;ch.add(l);const k=new THREE.Mesh(new THREE.BoxGeometry(.06,.08,.02),mat('#e2b24f',{m:.9,r:.3}));k.position.set(0,.3,.17);ch.add(k);ch.traverse(o=>o.castShadow=true);ch.position.set(wx(20)+.15,0,wz(8)-.2);ch.rotation.y=-.4;props.add(ch)}
-// table dressing
-{const ico=(c,x,z,s=.32)=>{const m=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),mat(c,{r:.25,m:.1,flat:1}));m.position.set(x,s*.8-.12,z);m.rotation.set(Math.random()*3,Math.random()*3,0);m.castShadow=true;scene.add(m)};
+const LV={THREE,scene,props,mat,col,wx,wz,W,H,torchLights};LEVEL.decorate(LV); // torches, furniture, chests, the Grail
+// table dressing (built for the old 22x14 board, pushed out to this board's edge)
+{const dress=new THREE.Group();scene.add(dress);const ico=(c,x,z,s=.32)=>{const m=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),mat(c,{r:.25,m:.1,flat:1}));m.position.set(x,s*.8-.12,z);m.rotation.set(Math.random()*3,Math.random()*3,0);m.castShadow=true;dress.add(m)};
  ico('#b3202a',-13.6,8.6);ico('#2346a8',-12.7,9.4,.28);ico('#e2b24f',13.8,-8.8,.3);
- for(let i=0;i<4;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),mat(i%2?'#f1ead8':'#2a6a3a',{r:.3}));c.position.set(-14.6+i*.45,.03,7.4+Math.random()*.4);c.rotation.y=Math.random()*2;c.castShadow=true;scene.add(c)}
- for(const [x,z,r] of [[-15,0,.15],[-14.2,-3.6,-.2],[15.2,3,.1]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(3,3.8),mat('#ffffff',{r:.95,map:paperTex}));p.rotation.set(-Math.PI/2,0,r);p.position.set(x,-.115,z);p.receiveShadow=true;scene.add(p)}
- const mug=new THREE.Mesh(new THREE.CylinderGeometry(.55,.5,1.1,20),mat('#7a5a3a',{r:.6}));mug.position.set(15,.43,-3.5);mug.castShadow=true;scene.add(mug);
- const cdl=new THREE.Mesh(new THREE.CylinderGeometry(.22,.24,1.4,14),mat('#efe6cf',{r:.5}));cdl.position.set(-14.5,.58,-8);cdl.castShadow=true;scene.add(cdl);
- const cf=new THREE.Mesh(new THREE.ConeGeometry(.08,.25,8),mat('#ffd070',{e:'#ffb040',ei:2.5}));cf.position.set(-14.5,1.42,-8);scene.add(cf);
- const cl=new THREE.PointLight(0xffb060,1.2,22,2);cl.position.set(-14.5,2,-8);scene.add(cl);torchLights.push({L:cl,fl:cf,b:1.2,ph:2});
- const books=[['#5a1a1a',1.9,2.6],['#1e3a5a',1.8,2.4],['#3a4a1a',1.7,2.5]];books.forEach(([c,w,l],i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,.3,l),mat(c,{r:.7}));b.position.set(14.5,-.27+i*.3+.15,7.5);b.rotation.y=i*.2-.1;b.castShadow=true;b.receiveShadow=true;scene.add(b)})}
+ for(let i=0;i<4;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,.3),mat(i%2?'#f1ead8':'#2a6a3a',{r:.3}));c.position.set(-14.6+i*.45,.03,7.4+Math.random()*.4);c.rotation.y=Math.random()*2;c.castShadow=true;dress.add(c)}
+ for(const [x,z,r] of [[-15,0,.15],[-14.2,-3.6,-.2],[15.2,3,.1]]){const p=new THREE.Mesh(new THREE.PlaneGeometry(3,3.8),mat('#ffffff',{r:.95,map:paperTex}));p.rotation.set(-Math.PI/2,0,r);p.position.set(x,-.115,z);p.receiveShadow=true;dress.add(p)}
+ const mug=new THREE.Mesh(new THREE.CylinderGeometry(.55,.5,1.1,20),mat('#7a5a3a',{r:.6}));mug.position.set(15,.43,-3.5);mug.castShadow=true;dress.add(mug);
+ const cdl=new THREE.Mesh(new THREE.CylinderGeometry(.22,.24,1.4,14),mat('#efe6cf',{r:.5}));cdl.position.set(-14.5,.58,-8);cdl.castShadow=true;dress.add(cdl);
+ const cf=new THREE.Mesh(new THREE.ConeGeometry(.08,.25,8),mat('#ffd070',{e:'#ffb040',ei:2.5}));cf.position.set(-14.5,1.42,-8);dress.add(cf);
+ const cl=new THREE.PointLight(0xffb060,1.2,22,2);cl.position.set(-14.5,2,-8);dress.add(cl);torchLights.push({L:cl,fl:cf,b:1.2,ph:2});
+ const books=[['#5a1a1a',1.9,2.6],['#1e3a5a',1.8,2.4],['#3a4a1a',1.7,2.5]];books.forEach(([c,w,l],i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,.3,l),mat(c,{r:.7}));b.position.set(14.5,-.27+i*.3+.15,7.5);b.rotation.y=i*.2-.1;b.castShadow=true;b.receiveShadow=true;dress.add(b)})
+ for(const o of dress.children){o.position.x+=Math.sign(o.position.x)*(W/2-11);o.position.z+=Math.sign(o.position.z)*(H/2-7)}}
 
 // highlight overlays
 const HL={};const hlGeo=new THREE.PlaneGeometry(.92,.92);
@@ -563,7 +562,7 @@ const mons=()=>S.cs.filter(c=>c.side==='mon'&&!c.gone);
 const conscious=c=>!c.gone&&!c.dead&&c.hp>0;
 const cheb=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));
 const DIRS=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
-function step(x,y,dx,dy){if(isWall(x+dx,y+dy))return false;if(dx&&dy&&(isWall(x+dx,y)||isWall(x,y+dy)))return false;return true}
+function step(x,y,dx,dy){if(isWall(x+dx,y+dy)||isBlock(x+dx,y+dy))return false;if(dx&&dy&&(isWall(x+dx,y)||isWall(x,y+dy)))return false;return true}
 function bfs(c,max){const dist={},prev={};const k0=c.x+','+c.y;dist[k0]=0;const q=[[c.x,c.y]];
  while(q.length){const [x,y]=q.shift();const dd=dist[x+','+y];if(dd>=max)continue;
   for(const [dx,dy] of DIRS){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(k in dist||!step(x,y,dx,dy))continue;const o=occ(nx,ny);if(o&&o!==c&&(o.side!==c.side||conscious(o)&&false))
@@ -587,7 +586,7 @@ const floats=[];
 function floatText(c,txt,color){const el=document.createElement('div');el.className='fl';el.textContent=txt;el.style.color=color;$('#floats').appendChild(el);floats.push({el,p:new THREE.Vector3(c.mesh.position.x,1.1*(c.def.look.scale||1),c.mesh.position.z),t0:performance.now()})}
 async function flash(c,hex){const ms=c.mesh.userData.mats;const e=col(hex);for(const m of ms){m.userData.e0=m.userData.e0||m.emissive.clone();m.emissive.copy(e)}await sleep(160);for(const m of ms)m.emissive.copy(m.userData.e0)}
 async function walk(c,path){for(const [x,y] of path){const fx=c.mesh.position.x,fz=c.mesh.position.z,tx=wx(x),tz=wz(y);c.mesh.rotation.y=Math.atan2(tx-fx,tz-fz);
-  if(c.mesh.userData.mixer&&c.mesh.userData.cur!==c.mesh.userData.acts.Walking_A)playAnim(c.mesh,'Walking_A');await tween(230,p=>{c.mesh.position.set(fx+(tx-fx)*p,c.mesh.userData.mixer?0:Math.sin(p*Math.PI)*.12,fz+(tz-fz)*p)});c.x=x;c.y=y;
+  if(c.mesh.userData.mixer&&c.mesh.userData.cur!==c.mesh.userData.acts.Walking_A)playAnim(c.mesh,'Walking_A');await tween(230,p=>{c.mesh.position.set(fx+(tx-fx)*p,c.mesh.userData.mixer?0:Math.sin(p*Math.PI)*.12,fz+(tz-fz)*p)});c.x=x;c.y=y;if(c.side==='hero')enterRoom(c);
   if(!S.combat||c.side==='hero'){if(checkSight()&&!S.combat){playAnim(c.mesh,idleOf(c));return true}}}if(c.mesh.userData.mixer)playAnim(c.mesh,idleOf(c));return false}
 async function lunge(a,t,an){faceTo(a,t);if(a.mesh.userData.mixer){once(a,an||a.mesh.userData.L.atk||'1H_Melee_Attack_Slice_Diagonal');await sleep(430);return}const fx=a.mesh.position.x,fz=a.mesh.position.z,dx=(wx(t.x)-fx)*.35,dz=(wz(t.y)-fz)*.35;
  await tween(110,p=>a.mesh.position.set(fx+dx*p,0,fz+dz*p));await tween(150,p=>a.mesh.position.set(fx+dx*(1-p),0,fz+dz*(1-p)))}
@@ -651,12 +650,52 @@ function activate(gid,surprised){const ms=mons().filter(m=>m.group===gid&&m.inac
  if(S.combat){for(const m of ms){m.init=d(20)+m.def.init;insertOrder(m)};banner('Enemies join the fight!','m',1200)}else S.pending=true;renderAll()}
 function insertOrder(c){let i=S.order.findIndex(o=>o.init<c.init);if(i<0)i=S.order.length;S.order.splice(i,0,c);if(i<=S.turn)S.turn++}
 
+/* ---- rooms & treasure (layout and loot tables live in level.js) ---- */
+function enterRoom(c){const R=roomAt(c.x,c.y);if(!R||S.seen[R.id])return;S.seen[R.id]=1;log(`<b>${esc(R.name)}</b>. <i>${esc(R.intro)}</i>`,'sys');if(!S.combat)banner(R.name,'',1500)}
+const lootAt=(x,y)=>LEVEL.loot[x+','+y];
+const grailDone=()=>S.grail||!Object.values(LEVEL.loot).some(L=>L.grail);
+function grailHint(){if(S.grailHinted)return;S.grailHinted=1;log('The last foe falls. Claim the Holy Grail from the altar to win.','sys');setTimeout(()=>banner('Claim the Holy Grail!','',1800),900)}
+function resetLevel(){S.gold=0;S.items=[];S.opened={};S.seen={};S.grail=0;S.grailHinted=0;S.rests=2;
+ for(const k in LV.chests){const C=LV.chests[k];C.lid.rotation.x=0;C.coins.visible=false;C.lock.visible=true}
+ if(LV.grail){const G=LV.grail;G.cup.visible=G.glow.visible=true;G.cup.position.y=.57;G.cup.rotation.y=0;G.L.visible=true}
+ const h=heroes()[0];if(h)enterRoom(h);renderLoot()}
+function renderLoot(){const el=$('#loot');if(!el)return;el.innerHTML=`<b>${S.gold}</b> gold`+(S.items.length?` · ${S.items.map(i=>esc(i.item)).join(', ')}`:'');el.title=S.items.map(i=>`${i.item} (${i.who}): ${i.desc}`).join('\n')}
+// Open a chest or claim the Grail. Deterministic: no dice, so both online players see the same loot.
+async function openLoot(c,x,y){const k=x+','+y,L=LEVEL.loot[k];if(!L||S.opened[k])return;S.opened[k]=1;faceTo(c,{x,y});
+ if(c.mesh.userData.mixer)once(c,'Interact');
+ const C=LV.chests[k];if(C){C.lock.visible=false;await tween(450,p=>C.lid.rotation.x=-1.95*p);C.coins.visible=true}
+ if(L.grail&&LV.grail){const G=LV.grail;await tween(900,p=>{G.cup.position.y=.57+p*.6;G.cup.rotation.y=p*6;G.glow.scale.setScalar(1+p*2)});boom(x,y,.6,'#ffe9a0');G.cup.visible=G.glow.visible=false;G.L.visible=false;S.grail=1}
+ S.gold+=L.gold;S.items.push({item:L.item,desc:L.desc,who:c.name.split(' ')[0]});const fx=L.fx||{};
+ if(fx.ac){c.ac+=fx.ac}
+ if(fx.hp){c.max+=fx.hp;if(c.hp>0)c.hp+=fx.hp}
+ if(fx.healAll)for(const h of heroes())if(!h.dead&&h.hp>0)await heal(h,fx.healAll,c);
+ if(fx.fullHeal)for(const h of heroes())if(!h.dead)await heal(h,h.max,c);
+ if(fx.rest)S.rests+=fx.rest;
+ floatText(c,L.item,'#ffd76a');banner(L.item,'',1600);
+ log(`${nm(c)} ${L.grail?'lifts':'opens the chest and finds'} <b>${esc(L.item)}</b>${L.gold?` and ${L.gold} gold`:''}. <i>${esc(L.desc)}.</i>`,'heal');
+ renderLoot();renderAll()}
+// Runs the 'loot' command (same on every client): walk next to the chest if needed, then open it.
+async function lootClick(p,c){if(!lootAt(p.x,p.y))return false;const k=p.x+','+p.y;
+ if(S.opened[k]){log(lootAt(p.x,p.y).grail?'The altar is bare now.':'The chest is empty.');return true}
+ if(cheb(c,p)>1){const P=bfs(c,moveBudget(c));let best=null;
+  for(const q in P.dist){const [x,y]=q.split(',').map(Number);const o=occ(x,y);if(Math.max(Math.abs(x-p.x),Math.abs(y-p.y))>1||(o&&o!==c))continue;if(!best||P.dist[q]<P.dist[best])best=q}
+  if(!best){log(`${nm(c)} can't reach that ${S.combat?'this turn':'from here'}.`);return true}
+  S.busy=true;clearHL();const stopped=await walk(c,pathTo(P,best));if(S.combat)c.moveLeft-=P.dist[best];
+  if(stopped){log(`${nm(c)} spots enemies and stops.`,'sys');return afterAction().then(()=>true)}}
+ S.busy=true;await openLoot(c,p.x,p.y);await afterAction();return true}
+// Out of combat, heroes left far behind walk up to join whoever just moved (to a spot near the leader, on their own side).
+async function partyFollow(L){if(S.combat)return;const fol=heroes().filter(h=>h!==L&&conscious(h)&&cheb(h,L)>3);if(!fol.length)return;
+ const P=bfs(L,6);const spots=Object.keys(P.dist).filter(k=>P.dist[k]>0).sort((a,b)=>P.dist[a]-P.dist[b]);
+ const taken=new Set(S.cs.filter(c=>!c.gone).map(c=>c.x+','+c.y));const go=[];
+ for(const h of fol){const Q=bfs(h,80);const ok=spots.filter(k=>!taken.has(k)&&k in Q.dist);const near=ok.filter(k=>P.dist[k]<=2);const k=(near.length?near:ok).sort((a,b)=>Q.dist[a]-Q.dist[b])[0];if(!k)continue;taken.add(k);go.push(walk(h,pathTo(Q,k)))}
+ await Promise.all(go)}
+
 /* ================= TARGETING ================= */
 function tgtKind(ab){if(['weapon','spellatk','auto','mark'].includes(ab.kind))return'enemy';if(ab.kind==='save')return ab.radius?'area':'enemy';if(ab.kind==='heal'||ab.kind==='buff')return'ally';if(ab.kind==='teleport')return'spot';return'self'}
 function validTargets(c,ab){const k=tgtKind(ab),out=[];
  if(k==='enemy')for(const m of mons())if(!m.dead&&cheb(c,m)<=ab.range&&(ab.range<=1||los(c,m)))out.push({x:m.x,y:m.y,c:m});
  if(k==='ally')for(const h of heroes())if(!h.dead&&cheb(c,h)<=ab.range&&(ab.range<=1||los(c,h)))out.push({x:h.x,y:h.y,c:h});
- if(k==='area'||k==='spot')for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(isWall(x,y))continue;const p={x,y};if(cheb(c,p)>ab.range||!los(c,p))continue;if(k==='spot'&&occ(x,y))continue;out.push({x,y})}
+ if(k==='area'||k==='spot')for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(isWall(x,y))continue;const p={x,y};if(cheb(c,p)>ab.range||!los(c,p))continue;if(k==='spot'&&(occ(x,y)||isBlock(x,y)))continue;out.push({x,y})}
  return out}
 function areaTiles(x,y,r){const o=[];for(let j=y-r;j<=y+r;j++)for(let i=x-r;i<=x+r;i++)if(!isWall(i,j)&&los({x,y},{x:i,y:j}))o.push({x:i,y:j});return o}
 function canUse(c,ab){if(!c||c.side!=='hero'||!conscious(c))return false;
@@ -719,7 +758,7 @@ async function afterAction(){
  if(S.pending&&!S.combat){S.pending=false;await startCombat();return}
  if(S.combat&&!mons().some(m=>!m.inactive)){endCombat()}
  renderAll()}
-function checkEnd(){if(!mons().length){finish(true);return true}if(!heroes().some(conscious)){finish(false);return true}return false}
+function checkEnd(){if(!mons().length){if(grailDone()){finish(true);return true}grailHint()}if(!heroes().some(conscious)){finish(false);return true}return false}
 
 /* ================= TURN FLOW ================= */
 async function startCombat(){
@@ -800,7 +839,7 @@ function pick(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);r
  const g=ray.intersectObject(ground)[0];if(!g)return null;const x=Math.floor(g.point.x+W/2),y=Math.floor(g.point.z+H/2);if(isWall(x,y))return null;return{x,y,c:occ(x,y)}}
 function controllable(c){return c&&c.side==='hero'&&conscious(c)&&(!S.combat||S.order[S.turn]===c)}
 function hover(e){if(S.phase!=='play')return;const p=pick(e);S.hover=p;refreshHL();
- const tip=$('#tip');if(p&&p.c){const c=p.c;tip.innerHTML=`<b>${esc(c.name)}</b> · HP ${c.hp}/${c.max} · AC ${acOf(c)}${c.inactive?' · unaware':''}${c.cond.raging>0?' · raging':''}${c.cond.shield>0?' · shielded':''}${c.cond.reckless?' · reckless':''}${c.markedBy?' · marked':''}`;tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none'}
+ const tip=$('#tip');if(p&&p.c){const c=p.c;tip.innerHTML=`<b>${esc(c.name)}</b> · HP ${c.hp}/${c.max} · AC ${acOf(c)}${c.inactive?' · unaware':''}${c.cond.raging>0?' · raging':''}${c.cond.shield>0?' · shielded':''}${c.cond.reckless?' · reckless':''}${c.markedBy?' · marked':''}`;tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else if(p&&lootAt(p.x,p.y)){const L=lootAt(p.x,p.y),done=S.opened[p.x+','+p.y];tip.innerHTML=done?'Empty':L.grail?'<b>The Holy Grail</b> · click to claim':'<b>Treasure chest</b> · click to open';tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none'}
 function refreshHL(){clearHL();const c=actor();const p=S.hover;
  if(!S.busy&&controllable(c)){
   if(S.ab){const vt=validTargets(c,S.ab),k=tgtKind(S.ab);for(const t of vt)setHL(t.x,t.y,k==='ally'?'ally':k==='enemy'?'enemy':'tile');
@@ -812,6 +851,7 @@ function refreshHL(){clearHL();const c=actor();const p=S.hover;
 async function click(e){if(S.phase!=='play'||S.busy)return;const p=pick(e);if(!p)return;const c=actor();
  if(!S.combat&&p.c&&p.c.side==='hero'&&!S.ab){if(conscious(p.c)&&mine(p.c)){S.sel=p.c;renderAll()}return}
  if(!controllable(c)||!mine(c))return;
+ if(!S.ab&&lootAt(p.x,p.y))return send({k:'loot',cid:c.cid,x:p.x,y:p.y});
  if(S.ab){const vt=validTargets(c,S.ab);const t=vt.find(t=>t.x===p.x&&t.y===p.y);if(!t)return;const ab=S.ab;S.ab=null;renderAll();return send({k:'ab',cid:c.cid,ab:ab.id,x:t.x,y:t.y})}
  if(p.c)return;
  const P=bfs(c,moveBudget(c));if(!((p.x+','+p.y) in P.dist))return;
@@ -821,6 +861,7 @@ async function exec(cmd){const c=S.cs.find(x=>x.cid===cmd.cid);
  if(cmd.k==='end'){const a=actor();if(S.combat&&controllable(a))endTurn();return}
  if(cmd.k==='rest'){if(!S.combat&&S.rests>0)doRest();return}
  if(!c||!conscious(c)||S.combat&&actor()!==c)return;
+ if(cmd.k==='loot')return lootClick({x:cmd.x,y:cmd.y},c);
  if(cmd.k==='tog'){c.toggles[cmd.ab]=!c.toggles[cmd.ab];renderAll();return}
  if(cmd.k==='ab'){const ab=c.def.abilities.find(a=>a.id===cmd.ab);if(!ab||!canUse(c,ab))return;
   if(tgtKind(ab)==='self')return useAbility(c,ab,null);
@@ -832,7 +873,7 @@ async function exec(cmd){const c=S.cs.find(x=>x.cid===cmd.cid);
  if(cmd.k==='move'){const P=bfs(c,moveBudget(c));const k=cmd.x+','+cmd.y;if(!(k in P.dist)||occ(cmd.x,cmd.y))return;
   const path=pathTo(P,k);S.busy=true;clearHL();const stopped=await walk(c,path);
   if(S.combat){c.moveLeft-=P.dist[c.x+','+c.y]??path.length}
-  if(stopped)log(`${nm(c)} spots enemies and stops.`,'sys');
+  if(stopped)log(`${nm(c)} spots enemies and stops.`,'sys');else if(!S.combat)await partyFollow(c);
   await afterAction()}}
 const Q=[];let qRun=false;
 const quiet=()=>S.phase==='play'&&!S.busy&&(!S.combat||controllable(actor()));
@@ -892,7 +933,7 @@ function clearBoard(){for(const c of S.cs)scene.remove(c.mesh);S.cs=[];S.phase='
 
 function finish(win){if(S.phase!=='play')return;S.phase='over';S.busy=false;if(win)for(const h of heroes())if(conscious(h)&&h.mesh.userData.mixer)playAnim(h.mesh,'Cheer');
  setTimeout(()=>{$('#endt').textContent=win?'Victory!':'Defeat';const alive=heroes().filter(h=>!h.dead).length;
-  $('#endp').textContent=win?`Grukk the Ogre Chief is dead and the cellar is yours. ${alive} of 4 heroes made it out alive.`:'Your party has fallen in the dark. Try a different party or a new plan.';$('#end').classList.remove('hide')},900)}
+  $('#endp').textContent=win?`Grukk the Ogre Chief is dead and the Holy Grail is yours. ${alive} of 4 heroes made it out alive with ${S.gold} gold${S.items.length>1?' and '+S.items.filter(i=>!/Grail/.test(i.item)).map(i=>i.item).join(', '):''}.`:'Your party has fallen in the dark. Try a different party or a new plan.';$('#end').classList.remove('hide')},900)}
 
 /* ================= MENU / SELECT ================= */
 function toMenu(){for(const c of S.cs)scene.remove(c.mesh);S.cs=[];S.phase='menu';$('#hud').classList.add('hide');$('#select').classList.add('hide');$('#menu').classList.remove('hide');clearHL();curRing.visible=false}
@@ -964,7 +1005,7 @@ function startGame(seed){if(seed!==undefined)rs=seed>>>0;CID=0;S.cs=[];$('#log')
  S.phase='play';S.combat=false;S.order=[];S.round=1;S.rests=1;S.sel=heroes().find(mine)||S.cs[0];S.ab=null;Q.length=0;S.busy=false;S.pending=false;
  $('#select').classList.add('hide');$('#hud').classList.remove('hide');
  cam.th=.35;cam.ph=.88;cam.r=innerWidth<700?18:13;cam.ph=.8;cam.want={x:wx(4),z:wz(3)};
- log('Your party enters the cellar. Find and defeat Grukk the Ogre Chief.','sys');
+ log('Your party enters the cellar. Fight through to Grukk the Ogre Chief and claim the Holy Grail.','sys');resetLevel();
  banner("The Ogre's Cellar",'',1600);renderAll()}
 
 /* ================= THUMBNAILS ================= */
