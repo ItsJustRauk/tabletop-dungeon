@@ -966,13 +966,14 @@ function controllable(c){return c&&c.side==='hero'&&conscious(c)&&(!S.combat||S.
 function hover(e){if(S.phase!=='play')return;const p=pick(e);S.hover=p;refreshHL();
  const tip=$('#tip');if(p&&p.c){const c=p.c;tip.innerHTML=`<b>${esc(c.name)}</b> · HP ${c.hp}/${c.max} · AC ${acOf(c)}${c.inactive?' · unaware':''}${c.cond.raging>0?' · raging':''}${c.cond.shield>0?' · shielded':''}${c.cond.reckless?' · reckless':''}${c.markedBy?' · marked':''}`;tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else if(p&&lootAt(p.x,p.y)){const L=lootAt(p.x,p.y),done=S.opened[p.x+','+p.y];tip.innerHTML=done?'Empty':L.grail?'<b>The Holy Grail</b> · click to claim':'<b>Treasure chest</b> · click to open';tip.style.display='block';tip.style.left=Math.min(innerWidth-260,e.clientX+14)+'px';tip.style.top=(e.clientY+14)+'px'}else tip.style.display='none'}
 function refreshHL(){clearHL();const c=actor();const p=S.hover;
- if(!S.busy&&controllable(c)){
+ const myTurn=!S.busy&&controllable(c)&&mine(c);
+ if(myTurn){
   if(S.ab){const vt=validTargets(c,S.ab),k=tgtKind(S.ab);for(const t of vt)setHL(t.x,t.y,k==='ally'?'ally':k==='enemy'?'enemy':'tile');
    if(k==='area'&&p&&vt.some(t=>t.x===p.x&&t.y===p.y))for(const a of areaTiles(p.x,p.y,S.ab.radius)){const o=occ(a.x,a.y);setHL(a.x,a.y,o&&o.side==='hero'&&!S.ab.sculpt?'enemy':'aoe')}
    if(k==='spot'&&p&&vt.some(t=>t.x===p.x&&t.y===p.y))setHL(p.x,p.y,'path')}
   else{const P=bfs(c,moveBudget(c));for(const k in P.dist){if(P.dist[k]===0)continue;const [x,y]=k.split(',').map(Number);if(occ(x,y)||!S.combat)continue;setHL(x,y,'reach')}
    if(p&&!p.c&&(p.x+','+p.y) in P.dist)for(const [x,y] of pathTo(P,p.x+','+p.y))setHL(x,y,'path')}}
- if(p&&!HL[p.x+','+p.y]?.visible)setHL(p.x,p.y,'hover')}
+ if(myTurn&&p&&!HL[p.x+','+p.y]?.visible)setHL(p.x,p.y,'hover')}
 async function click(e){if(S.phase!=='play'||S.busy)return;const p=pick(e);if(!p)return;const c=actor();
  if(!S.combat&&p.c&&p.c.side==='hero'&&!S.ab){if(conscious(p.c)&&mine(p.c)){S.sel=p.c;renderAll()}return}
  if(!controllable(c)||!mine(c))return;
@@ -1047,7 +1048,7 @@ function renderPanel(){const c=actor();const A=$('#abils');
  if(c.side==='hero'&&S.combat)res.innerHTML=`<span class="${c.actionUsed&&!(c.swings>0)?'off':'on'}">Action${c.swings>0?' ('+c.swings+' attack left)':''}</span><span class="${c.bonusUsed?'off':'on'}">Bonus</span>${c.cond.raging>0?'<span class="on">Raging '+c.cond.raging+'</span>':''}${c.cond.guardians>0?'<span class="on">Guardians '+c.cond.guardians+'</span>':''}${c.cond.shield>0?'<span class="on">Shield '+c.cond.shield+'</span>':''}${c.cond.inspired?'<span class="on">Inspired</span>':''}`;
  else res.innerHTML=c.side==='hero'?`<span>${esc(c.def.passives.join(' · '))}</span>`:'';
  if(c.side!=='hero'){A.innerHTML='';hint.textContent=`${c.name} is acting…`;$('#endturn').disabled=true;return}
- if(!mine(c)){A.innerHTML='';hint.textContent=`Your friend is playing ${c.name.split(' ')[0]}'s turn…`;$('#endturn').disabled=true;$('#endturn').classList.toggle('hide',!S.combat);return}
+ if(!mine(c)){A.innerHTML='';hint.textContent=S.combat?`Waiting for your friend to finish ${c.name.split(' ')[0]}'s turn…`:`That's your friend's hero. Click one of yours to move.`;$('#endturn').disabled=true;$('#endturn').textContent='Waiting…';$('#endturn').classList.toggle('hide',!S.combat);return}
  A.innerHTML=c.def.abilities.map((ab,i)=>{const ok=!S.busy&&canUse(c,ab)&&conscious(c)&&(!S.combat||controllable(c));const tog=ab.kind==='toggle'&&c.toggles[ab.id];
   const u=ab.uses?` · ${c.uses[ab.id]} left`:'';const sub=ab.dmg?fmtD(ab.dmg)+(ab.hits>1?' ×'+ab.hits:''):ab.heal?'heal '+fmtD(ab.heal):'';
   return `<button class="ab ${ab.cost} ${/heal/.test(ab.kind)?'heal':''} ${S.ab===ab?'sel':''} ${tog?'tog':''}" data-i="${i}" ${ok?'':'disabled'} title="${esc(ab.desc)}"><span class="k">${i+1} · ${ab.cost==='action'?'Action':ab.cost==='bonus'?'Bonus':'Free'}</span><span class="ic"><svg viewBox="0 0 24 24">${ICON[iconOf(ab)]}</svg></span><span>${esc(ab.name)}${tog?' (on)':''}<small>${esc(sub)}${esc(u)}</small></span></button>`}).join('');
