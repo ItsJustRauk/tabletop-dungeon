@@ -63,9 +63,11 @@ function decorate(A){
  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; // same props for everyone
  const at=(x,y)=>map[y]&&map[y][x];
  const floorAt=(x,y)=>{const c=at(x,y);return c&&!SOLID.includes(c)};
- const M={wood:mat('#6a4527',{r:.8}),dark:mat('#3a2616',{r:.85}),iron:mat('#3a3a3c',{m:.7,r:.4}),gold:mat('#e2b24f',{m:.9,r:.28}),
-  stone:mat('#8a8378',{r:.85}),pale:mat('#b9b2a2',{r:.8}),bone:mat('#e4dcc6',{r:.7}),red:mat('#8a1a1a',{r:.9,side:THREE.DoubleSide}),
-  rug:mat('#6e1414',{r:.95}),rugT:mat('#c9a54a',{r:.6,m:.3}),web:mat('#d8d8d8',{t:1,o:.28,side:THREE.DoubleSide})};
+ // painted-miniature palette: muted, matte, drybrushed stone and dark wood
+ const sm=(h,map,k=.03)=>{const m=mat(h,{r:.92,map});if(map){m.bumpMap=map;m.bumpScale=k}return m};
+ const M={wood:mat('#5a3b24',{r:.9}),dark:mat('#2e2118',{r:.92}),iron:mat('#4a4a4c',{m:.55,r:.55}),gold:mat('#c99a3e',{m:.85,r:.35}),
+  stone:sm('#a8a298',A.stoneMap),pale:sm('#c4bdb0',A.slabMap,.02),bone:mat('#d9cfb4',{r:.8}),red:mat('#6e1818',{r:.95,side:THREE.DoubleSide}),
+  rug:mat('#5a1414',{r:.98}),rugT:mat('#b08a3e',{r:.7,m:.2}),web:mat('#d8d8d8',{t:1,o:.22,side:THREE.DoubleSide})};
  M.web.depthWrite=false;
  const box=(w,h,d,m,x,y,z,p=props)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
  const cyl=(rt,rb,h,m,x,y,z,seg=14,p=props)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o};
@@ -77,7 +79,7 @@ function decorate(A){
   const st=new THREE.Mesh(new THREE.CylinderGeometry(.03,.02,.25,6),M.dark);st.rotation.z=-.35*dx;st.rotation.x=.35*dz;g.add(st);
   const cup=new THREE.Mesh(new THREE.CylinderGeometry(.05,.03,.06,8),M.iron);cup.position.y=.12;g.add(cup);
   g.position.set(wx(x)+dx*.42,.75,wz(y)+dz*.42);props.add(g);
-  const f=flame(wx(x)+dx*.42,.96,wz(y)+dz*.42,1,fh,fe);light(hex,1.15,7,wx(x)+dx*.2,1.1,wz(y)+dz*.2,f)}
+  const f=flame(wx(x)+dx*.42,.96,wz(y)+dz*.42,1,fh,fe);light(hex,1.5,8,wx(x)+dx*.2,1.1,wz(y)+dz*.2,f)}
  function barrel(x,z,s=1){cyl(.17*s,.15*s,.42*s,M.wood,x,.24*s,z);for(const yy of[.08,.34]){const r=new THREE.Mesh(new THREE.TorusGeometry(.165*s,.012,6,20),M.iron);r.rotation.x=Math.PI/2;r.position.set(x,yy*s+.03,z);props.add(r)}}
  function crate(x,z,s=1,ry=0){const c=box(.38*s,.38*s,.38*s,M.wood,x,.22*s,z);c.rotation.y=ry;const b=box(.4*s,.05*s,.05*s,M.dark,x,.22*s,z);b.rotation.y=ry;return c}
  function skull(x,z,ry=0){const g=new THREE.Group();const h=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),M.bone);h.scale.set(1,.9,1.1);h.position.y=.1;g.add(h);
@@ -130,11 +132,11 @@ function decorate(A){
  // treasure chests: A.chests['x,y'] = {g, lid} so the game can open them
  A.chests={};
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(at(x,y)!=='$')continue;const g=new THREE.Group();
-  const wd=mat('#7a4a22',{r:.7}),band=M.gold;
+  const wd=mat('#5e3c22',{r:.85}),band=M.iron;
   const b=new THREE.Mesh(new THREE.BoxGeometry(.56,.3,.36),wd);b.position.y=.17;g.add(b);
   for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.BoxGeometry(.04,.31,.37),band);st.position.set(s*.2,.17,0);g.add(st)}
   const lid=new THREE.Group();lid.position.set(0,.32,-.18);g.add(lid);
-  const top=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.56,14,1,false,0,Math.PI),mat('#8a5a2a',{r:.7}));top.rotation.z=Math.PI/2;top.position.z=.18;lid.add(top);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.56,14,1,false,0,Math.PI),mat('#6a4428',{r:.85}));top.rotation.z=Math.PI/2;top.position.z=.18;lid.add(top);
   for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.185,.185,.04,14,1,false,0,Math.PI),band);st.rotation.z=Math.PI/2;st.position.set(s*.2,0,.18);lid.add(st)}
   const lock=new THREE.Mesh(new THREE.BoxGeometry(.08,.1,.03),band);lock.position.set(0,.3,.19);g.add(lock);
   const coins=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.08,12),mat('#f0c050',{m:.9,r:.25,e:'#a06a10',ei:.4}));coins.scale.z=.6;coins.position.y=.3;coins.visible=false;g.add(coins);
@@ -142,6 +144,19 @@ function decorate(A){
   // face away from the nearest wall
   const face=SOLID.includes(at(x,y-1)||'#')?0:SOLID.includes(at(x,y+1)||'#')?Math.PI:SOLID.includes(at(x-1,y)||'#')?Math.PI/2:-Math.PI/2;
   g.rotation.y=face;g.position.set(wx(x),.06,wz(y));props.add(g);A.chests[x+','+y]={g,lid,coins,lock}}
+
+ // static-grass tufts and moss, like the miniature bases: along the foot of walls and in corners
+ {const blade=new THREE.ConeGeometry(.012,.09,4);blade.translate(0,.045,0);const tufts=[];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=at(x,y);if(!floorAt(x,y)||ch==='+'||'$GTkb'.includes(ch))continue;
+   const nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dy])=>SOLID.includes(at(x+dx,y+dy)||'#'));if(!nb.length&&rnd()>.06)continue;if(rnd()>(nb.length?.42:1))continue;
+   const [dx,dy]=nb.length?nb[Math.floor(rnd()*nb.length)]:[0,0];const n=1+Math.floor(rnd()*2);
+   for(let i=0;i<n;i++){const ox=dx?dx*.38:(rnd()-.5)*.8,oz=dy?dy*.38:(rnd()-.5)*.8;tufts.push([wx(x)+ox,wz(y)+oz])}}
+  const per=9,tm=new THREE.InstancedMesh(blade,mat('#ffffff',{r:.95}),tufts.length*per);const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),s=new THREE.Vector3(),p=new THREE.Vector3();let k=0;
+  const greens=[[.55,.58,.30],[.45,.52,.24],[.66,.64,.38],[.38,.44,.2]];
+  for(const [tx,tz] of tufts){const g=greens[Math.floor(rnd()*greens.length)];for(let i=0;i<per;i++){const a=rnd()*6.28,r=rnd()*.045;e.set((rnd()-.5)*.9,rnd()*6,(rnd()-.5)*.9);q.setFromEuler(e);const sc=.6+rnd()*.7;s.set(sc,sc,sc);p.set(tx+Math.cos(a)*r,.06,tz+Math.sin(a)*r);m4.compose(p,q,s);tm.setMatrixAt(k,m4);const v=.85+rnd()*.3;tm.setColorAt(k++,new THREE.Color(g[0]*v,g[1]*v,g[2]*v))}}
+  tm.castShadow=true;props.add(tm);
+  const mossM=mat('#4f5a2c',{r:1,t:1,o:.55});mossM.depthWrite=false;
+  for(let i=0;i<tufts.length/2;i++){const [tx,tz]=tufts[Math.floor(rnd()*tufts.length)];const d=new THREE.Mesh(new THREE.CircleGeometry(.08+rnd()*.12,7),mossM);d.rotation.x=-Math.PI/2;d.position.set(tx+(rnd()-.5)*.2,.062,tz+(rnd()-.5)*.2);props.add(d)}}
 
  // red carpet up to the throne
  {const r=rooms[4].r;const z0=wz(16)-.5,z1=wz(18)+.5;const x0=wx(3)-.1,x1=wx(18)+.5;

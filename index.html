@@ -382,43 +382,72 @@ const mat=(h,o={})=>new THREE.MeshStandardMaterial({color:col(h),roughness:o.r??
 function ctex(w,h,draw,rep=[1,1]){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);t.anisotropy=8;return t}
 function speckle(g,w,h,n,cols,sz=2){for(let i=0;i<n;i++){g.fillStyle=cols[i%cols.length];g.globalAlpha=Math.random()*.35;g.fillRect(Math.random()*w,Math.random()*h,Math.random()*sz+1,Math.random()*sz+1)}g.globalAlpha=1}
 const woodTex=ctex(1024,512,(g,w,h)=>{g.fillStyle='#5a3620';g.fillRect(0,0,w,h);const ph=h/6;for(let p=0;p<6;p++){const y=p*ph;g.fillStyle=['#5e3a22','#553219','#61391f','#4f2f1a','#5a3520','#583419'][p];g.fillRect(0,y,w,ph);for(let l=0;l<40;l++){g.strokeStyle=`rgba(${30+Math.random()*30},${15+Math.random()*15},8,${.15+Math.random()*.25})`;g.lineWidth=Math.random()*2+.5;g.beginPath();const yy=y+Math.random()*ph;g.moveTo(0,yy);for(let x=0;x<=w;x+=32)g.lineTo(x,yy+Math.sin(x*.01+l)*3+Math.random()*1.5);g.stroke()}g.fillStyle='rgba(15,8,4,.8)';g.fillRect(0,y,w,3);}speckle(g,w,h,3000,['#2a160a','#7a4a2a'])},[3,3]);
-const stoneTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#5f5a53';g.fillRect(0,0,w,h);speckle(g,w,h,5000,['#3a3630','#857f75','#4e4a44'],3);g.strokeStyle='rgba(30,28,25,.5)';g.lineWidth=2;for(let i=0;i<3;i++){g.beginPath();let x=Math.random()*w,y=Math.random()*h;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(Math.random()-.5)*60;y+=(Math.random()-.5)*60;g.lineTo(x,y)}g.stroke()}const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'rgba(255,255,255,.08)');gr.addColorStop(1,'rgba(0,0,0,.18)');g.fillStyle=gr;g.fillRect(0,0,w,h);g.strokeStyle='rgba(20,18,15,.7)';g.lineWidth=6;g.strokeRect(0,0,w,h)});
-const brickTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#2e2a26';g.fillRect(0,0,w,h);const bh=h/5;for(let r=0;r<5;r++){const off=r%2?w/4:0;for(let c=-1;c<3;c++){const x=c*w/2+off+3,y=r*bh+3;const v=70+Math.random()*30;g.fillStyle=`rgb(${v},${v-4},${v-10})`;g.fillRect(x,y,w/2-6,bh-6);}}speckle(g,w,h,3000,['#222','#999'],2)});
+// Painted-terrain textures: grey flagstones and stone blocks, drybrushed edges and dark washes,
+// to match painted miniatures on flagstone bases. Seeded so every player sees the same board.
+let tsd=5;const trr=()=>(tsd=(tsd*16807)%2147483647)/2147483647;
+function slab(g,pts,base){g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+ g.fillStyle=base;g.fill();g.save();g.clip();
+ for(let i=0;i<900;i++){const v=trr();g.fillStyle=v<.5?'rgba(30,28,26,.12)':'rgba(200,196,186,.10)';g.fillRect(trr()*512,trr()*512,trr()*5+1,trr()*5+1)}
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);const gr=g.createLinearGradient(Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys));gr.addColorStop(0,'rgba(255,250,240,.10)');gr.addColorStop(1,'rgba(0,0,0,.22)');g.fillStyle=gr;g.fillRect(0,0,512,512);
+ if(trr()<.35){g.strokeStyle='rgba(25,23,21,.7)';g.lineWidth=1.5;g.beginPath();let x=xs[0]+(Math.max(...xs)-xs[0])*trr(),y=Math.min(...ys)+4;g.moveTo(x,y);for(let k=0;k<5;k++){x+=(trr()-.5)*30;y+=12+trr()*18;g.lineTo(x,y)}g.stroke()}
+ g.restore();
+ g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();
+ g.strokeStyle='rgba(20,19,18,.85)';g.lineWidth=5;g.stroke();          // dark wash in the gaps
+ g.strokeStyle='rgba(196,190,178,.55)';g.lineWidth=2;g.stroke()}       // drybrushed edge
+const jit=(x,y,a=7)=>[x+(trr()-.5)*a,y+(trr()-.5)*a];
+function flagTex(seed){tsd=seed;return ctex(512,512,(g,w,h)=>{g.fillStyle='#1e1c1a';g.fillRect(0,0,w,h);
+ // split the tile into 3-5 slabs
+ let rects=[[10,10,502,502]];const n=3+Math.floor(trr()*3);
+ while(rects.length<n){rects.sort((a,b)=>(b[2]-b[0])*(b[3]-b[1])-(a[2]-a[0])*(a[3]-a[1]));const [x0,y0,x1,y1]=rects.shift();
+  if(x1-x0>y1-y0){const m=x0+(x1-x0)*(.35+trr()*.3);rects.push([x0,y0,m-6,y1],[m+6,y0,x1,y1])}else{const m=y0+(y1-y0)*(.35+trr()*.3);rects.push([x0,y0,x1,m-6],[x0,m+6,x1,y1])}}
+ for(const [x0,y0,x1,y1] of rects){const v=88+trr()*34,warm=trr()*6;slab(g,[jit(x0+4,y0+4),jit((x0+x1)/2,y0,5),jit(x1-4,y0+4),jit(x1,(y0+y1)/2,5),jit(x1-4,y1-4),jit((x0+x1)/2,y1,5),jit(x0+4,y1-4),jit(x0,(y0+y1)/2,5)],`rgb(${v+warm|0},${v+warm*.6|0},${v-3|0})`)}
+ // flock of dirt and moss in the corners
+ for(let i=0;i<60;i++){g.fillStyle=trr()<.5?'rgba(84,96,48,.35)':'rgba(60,50,38,.35)';const c=Math.floor(trr()*4),cx=c%2?w-14:14,cy=c<2?14:h-14;g.beginPath();g.arc(cx+(trr()-.5)*40,cy+(trr()-.5)*40,trr()*4+1,0,7);g.fill()}
+ g.strokeStyle='rgba(12,11,10,.9)';g.lineWidth=10;g.strokeRect(0,0,w,h)})}
+const floorTex=[flagTex(5),flagTex(91),flagTex(377)];
+const stoneTex=floorTex[0];
+const brickTex=(tsd=13,ctex(512,512,(g,w,h)=>{g.fillStyle='#1c1a18';g.fillRect(0,0,w,h);let y=4;
+ while(y<h-4){const rh=Math.min(h-4-y,60+trr()*50);let x=-trr()*80;while(x<w){const bw=70+trr()*110,v=78+trr()*36;
+  slab(g,[jit(x+5,y+4,5),jit(x+bw-5,y+4,5),jit(x+bw-5,y+rh-4,5),jit(x+5,y+rh-4,5)],`rgb(${v+3|0},${v+1|0},${v-4|0})`);x+=bw}y+=rh}
+ const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.8,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(70,84,40,.35)');g.fillStyle=gr;g.fillRect(0,0,w,h)}));
 const paperTex=ctex(256,320,(g,w,h)=>{g.fillStyle='#e8dcc0';g.fillRect(0,0,w,h);speckle(g,w,h,1500,['#b8a888','#fff'],2);g.fillStyle='#5a4a3a';g.font='bold 20px serif';g.fillText('CHARACTER SHEET',30,40);g.fillStyle='rgba(90,74,58,.6)';for(let i=0;i<14;i++)g.fillRect(24,64+i*17,Math.random()*120+80,3);g.strokeStyle='#8a6a4a';g.strokeRect(160,60,70,70)});
 
 // lights
-scene.add(new THREE.HemisphereLight(0xffe6c4,0x1a120c,.5));
-const sun=new THREE.DirectionalLight(0xffe0b0,1.05);sun.position.set(7,20,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+scene.add(new THREE.HemisphereLight(0xffe2bc,0x2a1c12,.42));
+const sun=new THREE.DirectionalLight(0xffd29a,1.1);sun.position.set(7,20,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-W/2-2,right:W/2+2,top:H/2+2,bottom:-H/2-2,near:1,far:60});sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0004;scene.add(sun);
-const fill=new THREE.DirectionalLight(0x8aa0ff,.18);fill.position.set(-10,8,-8);scene.add(fill);
+const fill=new THREE.DirectionalLight(0x9fb0d8,.14);fill.position.set(-10,8,-8);scene.add(fill);
 
 // table + board
 const table=new THREE.Mesh(new THREE.BoxGeometry(W+24,1,H+20),mat('#ffffff',{r:.75,map:woodTex}));table.position.y=-.62;table.receiveShadow=true;scene.add(table);
-const board=new THREE.Mesh(new THREE.BoxGeometry(W+.6,.12,H+.6),mat('#2a221c',{r:.9}));board.position.y=-.06;board.receiveShadow=true;board.castShadow=true;scene.add(board);
+const board=new THREE.Mesh(new THREE.BoxGeometry(W+.6,.12,H+.6),mat('#121110',{r:.55}));board.position.y=-.06;board.receiveShadow=true;board.castShadow=true;scene.add(board);
 // board: floor tiles tinted per room, walls only where they face a floor, bare rock elsewhere
 const nearFloor=(x,y)=>{for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx>=0&&yy>=0&&xx<W&&yy<H&&MAP[yy][xx]!=='#')return true}return false};
 const floorCount=MAP.join('').replace(/#/g,'').length;let wallCount=0,rockCount=0;
 for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]==='#'){if(nearFloor(x,y))wallCount++;else rockCount++}
 const tileGeo=new THREE.BoxGeometry(.97,.06,.97);
-const tiles=new THREE.InstancedMesh(tileGeo,mat('#ffffff',{r:.85,map:stoneTex}),floorCount);tiles.receiveShadow=true;
-const walls=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat('#ffffff',{r:.9,map:brickTex}),wallCount);walls.castShadow=true;walls.receiveShadow=true;
-const caps=new THREE.InstancedMesh(new THREE.BoxGeometry(1.04,.08,1.04),mat('#6f685e',{r:.85}),wallCount);caps.castShadow=true;caps.receiveShadow=true;
-const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),mat('#3a332c',{r:.95,flat:1}),Math.max(1,rockCount*2));rock.receiveShadow=true;
+const bumpy=(m,t,k)=>{m.bumpMap=t;m.bumpScale=k;return m};
+// three flagstone patterns so the floor doesn't repeat; each tile picks one
+const tileSets=floorTex.map(t=>{const m=new THREE.InstancedMesh(tileGeo,bumpy(mat('#ffffff',{r:.92,map:t}),t,.035),floorCount);m.receiveShadow=true;m.count=0;return m});
+const tiles={setMatrixAt(i,m4){this.k=i%3;tileSets[this.k].setMatrixAt(tileSets[this.k].count++,m4)},setColorAt(i,c){const T=tileSets[this.k];T.setColorAt(T.count-1,c)}};
+const walls=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),bumpy(mat('#ffffff',{r:.92,map:brickTex}),brickTex,.04),wallCount);walls.castShadow=true;walls.receiveShadow=true;
+const caps=new THREE.InstancedMesh(new THREE.BoxGeometry(1.04,.08,1.04),bumpy(mat('#9a958c',{r:.9,map:floorTex[2]}),floorTex[2],.03),wallCount);caps.castShadow=true;caps.receiveShadow=true;
+const rock=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.5,0),mat('#4a4743',{r:.95,flat:1}),Math.max(1,rockCount*2));rock.receiveShadow=true;
 {let fi=0,wi=0,ri=0;let sd=11;const rr=()=>(sd=(sd*16807)%2147483647)/2147483647;const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),p=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
   if(MAP[y][x]==='#'){
-   if(nearFloor(x,y)){const hh=.66+rr()*.1;q.set(0,0,0,1);p.set(wx(x),hh/2,wz(y));s.set(1,hh,1);m4.compose(p,q,s);walls.setMatrixAt(wi,m4);const v=.72+rr()*.28;walls.setColorAt(wi,new THREE.Color(v,v*.97,v*.92));
-    p.set(wx(x),hh+.04,wz(y));s.set(1,1,1);m4.compose(p,q,s);caps.setMatrixAt(wi,m4);const cv=.8+rr()*.25;caps.setColorAt(wi++,new THREE.Color(cv,cv*.97,cv*.92))}
+   if(nearFloor(x,y)){const hh=.66+rr()*.1;q.set(0,0,0,1);p.set(wx(x),hh/2,wz(y));s.set(1,hh,1);m4.compose(p,q,s);walls.setMatrixAt(wi,m4);const v=.82+rr()*.22;walls.setColorAt(wi,new THREE.Color(v,v*.98,v*.95));
+    p.set(wx(x),hh+.04,wz(y));s.set(1,1,1);m4.compose(p,q,s);caps.setMatrixAt(wi,m4);const cv=.85+rr()*.2;caps.setColorAt(wi++,new THREE.Color(cv,cv*.98,cv*.95))}
    else for(let k=0;k<2;k++){q.setFromAxisAngle(new THREE.Vector3(rr(),rr(),rr()).normalize(),rr()*6);const sc=.45+rr()*.4;p.set(wx(x)+(rr()-.5)*.6,-.05+sc*.12,wz(y)+(rr()-.5)*.6);s.set(sc,sc*.5,sc);m4.compose(p,q,s);rock.setMatrixAt(ri,m4);const v=.6+rr()*.5;rock.setColorAt(ri++,new THREE.Color(v,v*.95,v*.9))}}
-  else{const R=roomAt(x,y),tn=R&&R.floor||[.7,.66,.6];p.set(wx(x),.03,wz(y));q.setFromAxisAngle(up,Math.floor(rr()*4)*Math.PI/2);s.set(1,1,1);m4.compose(p,q,s);tiles.setMatrixAt(fi,m4);
-   const v=.85+rr()*.25,door=isDoor(x,y);tiles.setColorAt(fi++,door?new THREE.Color(.75,.5,.3):new THREE.Color(tn[0]*v,tn[1]*v,tn[2]*v))}}
+  else{const R=roomAt(x,y),t0=R&&R.floor||[.7,.66,.6],tn=t0.map(c=>.45+c*.75);p.set(wx(x),.03,wz(y));q.setFromAxisAngle(up,Math.floor(rr()*4)*Math.PI/2);s.set(1,1,1);m4.compose(p,q,s);tiles.setMatrixAt(Math.floor(rr()*3),m4);
+   const v=.88+rr()*.2,door=isDoor(x,y);fi++;tiles.setColorAt(0,door?new THREE.Color(.8,.74,.66):new THREE.Color(tn[0]*v,tn[1]*v,tn[2]*v))}}
  rock.count=Math.max(1,ri)}
-scene.add(tiles,walls,caps,rock);
+scene.add(...tileSets,walls,caps,rock);
 
 // props
 const props=new THREE.Group();scene.add(props);
 const torchLights=[];
-const LV={THREE,scene,props,mat,col,wx,wz,W,H,torchLights};LEVEL.decorate(LV); // torches, furniture, chests, the Grail
+const LV={THREE,scene,props,mat,col,wx,wz,W,H,torchLights,stoneMap:brickTex,slabMap:floorTex[1]};LEVEL.decorate(LV); // torches, furniture, chests, the Grail
 // table dressing (built for the old 22x14 board, pushed out to this board's edge)
 {const dress=new THREE.Group();scene.add(dress);const ico=(c,x,z,s=.32)=>{const m=new THREE.Mesh(new THREE.IcosahedronGeometry(s,0),mat(c,{r:.25,m:.1,flat:1}));m.position.set(x,s*.8-.12,z);m.rotation.set(Math.random()*3,Math.random()*3,0);m.castShadow=true;dress.add(m)};
  ico('#b3202a',-13.6,8.6);ico('#2346a8',-12.7,9.4,.28);ico('#e2b24f',13.8,-8.8,.3);
