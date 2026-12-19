@@ -117,6 +117,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:Cinzel,serif;color:var(--gold);font-size:22px;z-index:30;background:var(--bg)}
 
 /* ===== Stylized fantasy skin ===== */
+.card img[src*='standees/']{object-fit:contain;padding:8px 6px 0}
+#panel .me img[src*='standees/'],.chip img[src*='standees/']{object-fit:cover;object-position:50% 6%;background:radial-gradient(circle,#6a4a2a,#1a0f08)}
 :root{--gild:#c9993e;--gild2:#f1d088;--leather:#2a1a10;--leather2:#170d07;--parch:#efe0bd;--parch2:#d9c293;--inkd:#2b1a0e}
 .btn,#round,#loot,.chip,#panel,#log,#dice,.mode,.card,#end .box,#help .box{font-family:"Alegreya Sans",serif}
 .btn{font-family:Cinzel,serif;font-weight:800;letter-spacing:.04em;background:linear-gradient(180deg,#4a3220 0%,#2a1a10 55%,#1d120a 100%);border:1px solid var(--gild);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,220,150,.25),inset 0 0 0 2px #1a0f08,0 2px 0 #000,0 4px 10px rgba(0,0,0,.5);color:var(--gild2);text-shadow:0 1px 0 #000}
@@ -600,7 +602,19 @@ function playAnim(g,name,once=false,fade=.18){const u=g.userData;if(!u.mixer)ret
 const idleOf=c=>c.mesh.userData.L&&c.mesh.userData.L.idle||'Idle';
 function once(c,name){const g=c.mesh,u=g.userData;if(!u.mixer)return Promise.resolve();const a=playAnim(g,name,true);if(!a)return Promise.resolve();
  return new Promise(r=>{const f=e=>{if(e.action===a){u.mixer.removeEventListener('finished',f);if(!c.dead&&c.hp>0&&u.cur===a)playAnim(g,idleOf(c));r()}};u.mixer.addEventListener('finished',f)})}
+/* ---- painted standees (Rauk's hero art) ---- */
+const STAND={};
+async function loadStandees(){const L=new THREE.TextureLoader();await Promise.all(HEROES.map(h=>new Promise(res=>L.load('standees/'+h.id+'.webp',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;STAND[h.id]=t;res()},undefined,()=>res()))))}
+function buildStandee(id,rim){const t=STAND[id];const g=new THREE.Group();const mats=[];
+ const bm=mat('#161311',{r:.45});mats.push(bm);const base=new THREE.Mesh(new THREE.CylinderGeometry(.4,.43,.06,32),bm);base.position.y=.03;base.castShadow=base.receiveShadow=true;g.add(base);
+ const rm=mat(rim,{r:.3,m:.6,e:rim,ei:.4});mats.push(rm);const ring=new THREE.Mesh(new THREE.TorusGeometry(.415,.022,8,48),rm);ring.rotation.x=Math.PI/2;ring.position.y=.062;g.add(ring);
+ const hgt=1.2,w=hgt*t.image.width/t.image.height;const geo=new THREE.PlaneGeometry(w,hgt);geo.translate(0,hgt/2,0);
+ const m=new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:.85,emissive:new THREE.Color(.22,.22,.22),emissiveMap:t});mats.push(m);
+ const card=new THREE.Mesh(geo,m);card.castShadow=true;card.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:t,alphaTest:.5});
+ const body=new THREE.Group();body.position.y=.03;body.add(card);g.add(body);
+ g.userData={mats,body,bill:card};return g}
 function makeMini(c){const key=c.side==='hero'?c.def.id:c.mkey;const rim=c.side==='hero'?(c.owner===2?'#4fc3c9':'#e2b24f'):'#b3261e';
+ if(c.side==='hero'&&STAND[key])return buildStandee(key,rim);
  if(useModels&&MLOOK[key])return buildModel(key,rim);return buildMini(c.def.look,rim)}
 
 /* ================= CAMERA CONTROL ================= */
@@ -1087,7 +1101,7 @@ function startGame(seed){if(seed!==undefined)rs=seed>>>0;CID=0;S.cs=[];$('#log')
 function makeThumbs(){const r2=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});r2.setSize(360,378);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;r2.toneMappingExposure=1.2;
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xfff0dd,0x302018,.7));const k=new THREE.DirectionalLight(0xffe6c0,1.3);k.position.set(2,3,3);sc.add(k);const rl=new THREE.DirectionalLight(0x9ab0ff,.6);rl.position.set(-3,2,-2);sc.add(rl);
  const cm=new THREE.PerspectiveCamera(30,360/378,.1,20);cm.position.set(.9,1.0,1.9);cm.lookAt(0,.52,0);
- for(const h of HEROES){const m=useModels?buildModel(h.id,'#e2b24f'):buildMini(h.look,'#e2b24f');if(useModels){playAnim(m,MLOOK[h.id].idle||'Idle');m.userData.mixer.setTime(.4)}m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
+ for(const h of HEROES){if(STAND[h.id]){thumbs[h.id]='standees/'+h.id+'.webp';continue}const m=useModels?buildModel(h.id,'#e2b24f'):buildMini(h.look,'#e2b24f');if(useModels){playAnim(m,MLOOK[h.id].idle||'Idle');m.userData.mixer.setTime(.4)}m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
  if(useModels){cm.position.set(.7,1.0,1.4);cm.lookAt(0,.75,0);for(const k in MON){if(!MLOOK[k])continue;const m=buildModel(k,'#b3261e');playAnim(m,MLOOK[k].idle||'Idle');m.userData.mixer.setTime(.4);m.rotation.y=.35;const sc2=(MLOOK[k].h||.95);m.scale.setScalar(.95/sc2);sc.add(m);r2.render(sc,cm);thumbs['m_'+k]=r2.domElement.toDataURL('image/png');sc.remove(m)}}
  r2.dispose()}
 
@@ -1103,12 +1117,14 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(S.phase==='menu'||S.phase==='select')cam.th+=dt*.05;
  placeCam();
  for(const c of S.cs)if(c.mesh.userData.mixer&&c.mesh.parent)c.mesh.userData.mixer.update(dt);
+ for(const c of S.cs){const b=c.mesh.userData.bill;if(b)b.rotation.y=Math.atan2(camera.position.x-c.mesh.position.x,camera.position.z-c.mesh.position.z)-c.mesh.rotation.y}
  for(const t of torchLights){t.L.intensity=t.b*(.85+.15*Math.sin(now*.011+t.ph)+.08*Math.sin(now*.037+t.ph*3));t.fl.scale.y=.9+.15*Math.sin(now*.02+t.ph)}
  curRing.scale.setScalar(1+.05*Math.sin(now*.005));
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];const a=(now-f.t0)/1300;if(a>=1){f.el.remove();floats.splice(i,1);continue}const v=f.p.clone();v.y+=a*.6;v.project(camera);f.el.style.left=(v.x*.5+.5)*innerWidth+'px';f.el.style.top=(-v.y*.5+.5)*innerHeight+'px';f.el.style.opacity=a<.7?1:(1-a)/.3}
  R.render(scene,camera)}
 requestAnimationFrame(loop);
-(async()=>{try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
+(async()=>{try{await loadStandees()}catch(e){console.warn(e)}
+ try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
  try{makeThumbs()}catch(e){console.warn(e)}
  $('#load').remove();const j=qs.get('join');if(j)joinGame(j);else $('#menu').classList.remove('hide')})();
 window.__G={send:(...a)=>send(...a),mine:c=>mine(c),quiet:()=>quiet(),Q,S,camera,wx,wz,W,H,actor,validTargets,useAbility,endTurn,bfs,pathTo,walk,afterAction,canUse,tgtKind,mons,heroes,conscious,hlMeshes,cheb};
