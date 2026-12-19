@@ -605,7 +605,7 @@ function once(c,name){const g=c.mesh,u=g.userData;if(!u.mixer)return Promise.res
  return new Promise(r=>{const f=e=>{if(e.action===a){u.mixer.removeEventListener('finished',f);if(!c.dead&&c.hp>0&&u.cur===a)playAnim(g,idleOf(c));r()}};u.mixer.addEventListener('finished',f)})}
 /* ---- painted standees (Rauk's hero art) ---- */
 const STAND={};
-const SMON={g:{h:.95},a:{h:1.12},B:{h:1.22},o:{h:1.28},O:{h:1.95,r:.58}};
+const SMON={g:{h:.95},a:{h:1.12},B:{h:1.22},o:{h:1.28},s:{h:1.2},O:{h:1.95,r:.58}};
 async function loadStandees(){const L=new THREE.TextureLoader();const ids=[...HEROES.map(h=>h.id),...Object.keys(SMON).map(k=>'m_'+k)];await Promise.all(ids.map(id=>new Promise(res=>L.load('standees/'+id+'.webp',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;STAND[id]=t;res()},undefined,()=>res()))))}
 function buildStandee(id,rim,o={}){const t=STAND[id];const g=new THREE.Group();const mats=[];const R=o.r||.4;
  const bm=mat('#161311',{r:.45});mats.push(bm);const base=new THREE.Mesh(new THREE.CylinderGeometry(R,R+.03,.06,32),bm);base.position.y=.03;base.castShadow=base.receiveShadow=true;g.add(base);
