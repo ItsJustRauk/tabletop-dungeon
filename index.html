@@ -489,16 +489,16 @@ const OPT={knight:['1H_Sword_Offhand','Badge_Shield','Rectangle_Shield','Round_S
  mage:['Spellbook','Spellbook_open','1H_Wand','2H_Staff','Mage_Hat','Mage_Cape'],
  rogue:['Knife_Offhand','1H_Crossbow','2H_Crossbow','Knife','Throwable','Rogue_Cape']};OPT.rogue_hooded=OPT.rogue;
 const MLOOK={
- paladin:{model:'knight',show:['1H_Sword','Badge_Shield','Knight_Cape'],tint:'#dfe8ff',ta:.25},
- fighter:{model:'knight',show:['2H_Sword','Knight_Helmet','Knight_Cape'],tint:'#ff8a7a',ta:.35,idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
- barbarian:{model:'barbarian',show:['2H_Axe','Barbarian_Cape'],idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
- cleric:{model:'knight',show:['1H_Sword','Round_Shield','Knight_Cape'],tint:'#ffe39a',ta:.45},
- bard:{model:'rogue',show:['Knife','Rogue_Cape'],tint:'#e090ff',ta:.6,atk:'1H_Melee_Attack_Stab'},
- druid:{model:'rogue_hooded',show:['Rogue_Cape'],attach:[{w:'w_staff'}],tint:'#c8ff9a',ta:.5,atk:'2H_Melee_Attack_Chop'},
- wizard:{model:'mage',show:['2H_Staff','Mage_Hat','Mage_Cape'],tint:'#ff9a8a',ta:.25},
- rogue:{model:'rogue_hooded',show:['Knife','Knife_Offhand','Rogue_Cape'],tint:'#6a6078',ta:.7,atk:'Dualwield_Melee_Attack_Slice',ranged:'1H_Ranged_Shoot'},
- ranger:{model:'rogue',show:['2H_Crossbow','Rogue_Cape'],tint:'#d0a070',ta:.6,ranged:'2H_Ranged_Shoot',atk:'1H_Melee_Attack_Slice_Diagonal'},
- warlock:{model:'mage',show:['Spellbook_open','1H_Wand','Mage_Cape'],tint:'#a090c0',ta:.5},
+ paladin:{model:'knight',show:['1H_Sword','Badge_Shield','Knight_Cape'],head:['rogue','Rogue_Head'],col:{cape:{h:215,s:1.1},body:{t:'#eef2ff',ta:.25}}},
+ fighter:{model:'knight',show:['2H_Sword','Knight_Helmet','Knight_Cape'],col:{body:{t:'#e0b890',ta:.35},hat:{t:'#e0b890',ta:.35}},idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
+ barbarian:{model:'barbarian',show:['2H_Axe','Barbarian_Cape','Barbarian_Hat'],idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
+ cleric:{model:'mage',head:['knight','Knight_Head'],add:[['knight','Round_Shield'],['knight','1H_Sword'],['knight','Knight_Cape']],col:{body:{h:135,s:.55,l:1.35},cape:{h:45,s:.9,l:1.2}}},
+ bard:{model:'rogue',show:['Knife'],head:['mage','Mage_Head'],add:[['mage','Mage_Hat'],['rogue','Rogue_Cape']],col:{body:{h:150,s:1.1},hat:{h:100,s:1.1},cape:{h:150,l:.8}},atk:'1H_Melee_Attack_Stab'},
+ druid:{model:'rogue_hooded',show:['Rogue_Cape'],attach:[{w:'w_staff'}],col:{body:{h:-45,s:.9,l:1.05},head:{h:-45,s:.9},cape:{h:-60,l:.7}},atk:'2H_Melee_Attack_Chop'},
+ wizard:{model:'mage',show:['2H_Staff','Mage_Hat','Mage_Cape'],col:{cape:{h:-60,l:.7}}},
+ rogue:{model:'rogue_hooded',show:['Knife','Knife_Offhand','Rogue_Cape'],col:{body:{s:.12,l:.5},head:{s:.12,l:.45},cape:{s:.2,l:.35}},atk:'Dualwield_Melee_Attack_Slice',ranged:'1H_Ranged_Shoot'},
+ ranger:{model:'rogue',show:['2H_Crossbow','Rogue_Cape'],head:['barbarian','Barbarian_Head'],add:[['barbarian','Barbarian_Hat']],col:{body:{h:-105,s:.55,l:.85},cape:{h:-20,l:.6}},ranged:'2H_Ranged_Shoot',atk:'1H_Melee_Attack_Slice_Diagonal'},
+ warlock:{model:'mage',show:['Spellbook_open','1H_Wand','Mage_Cape'],head:['rogue_hooded','Rogue_Head_Hooded'],col:{body:{h:95,s:1.1,l:.6},head:{s:.08,l:.35},cape:{s:.1,l:.3}}},
  g:{model:'sk_minion',attach:[{w:'w_sk_blade'}],h:.82},
  a:{model:'sk_rogue',attach:[{w:'w_sk_crossbow'}],h:.86,ranged:'1H_Ranged_Shoot'},
  B:{model:'sk_warrior',attach:[{w:'w_sk_axe'},{w:'w_sk_shield',bone:'handslot.l'}],h:1.02},
@@ -511,12 +511,33 @@ async function loadModels(onp){if(!THREE.GLTFLoader||!THREE.SkeletonUtils)throw 
  await Promise.all(MFILES.map(n=>new Promise((res,rej)=>L.load('models/'+n+'.glb',g=>{MODELS[n]=g;prog[n]=1;tick();res()},e=>{if(e.total){prog[n]=e.loaded/e.total;tick()}},rej))));
  for(const n of MFILES){if(n[0]==='w')continue;const g=MODELS[n];g.scene.updateMatrixWorld(true);const hd=g.scene.getObjectByName('head');const v=new THREE.Vector3();hd.getWorldPosition(v);g.h=v.y*1.75}
  useModels=true}
+const RC=new Map();
+function recolor(tex,op){if(!tex||!tex.image)return tex;const key=tex.uuid+JSON.stringify(op);if(RC.has(key))return RC.get(key);
+ const im=tex.image,w=im.width,h=im.height,cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.drawImage(im,0,0);const D=g.getImageData(0,0,w,h),a=D.data;
+ const hs=(op.h||0)/360,sm=op.s??1,lm=op.l??1;
+ for(let i=0;i<a.length;i+=4){let r=a[i]/255,gg=a[i+1]/255,b=a[i+2]/255;const mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),l=(mx+mn)/2,dd=mx-mn;let H=0,Sx=0;
+  if(dd>1e-5){Sx=l>.5?dd/(2-mx-mn):dd/(mx+mn);H=mx===r?((gg-b)/dd+(gg<b?6:0))/6:mx===gg?((b-r)/dd+2)/6:((r-gg)/dd+4)/6}
+  const deg=H*360;if(deg>=4&&deg<=48&&Sx<.85&&l>.3&&Sx>.12)continue;
+  H=(H+hs+1)%1;Sx=Math.min(1,Sx*sm);const L2=Math.min(1,l*lm);
+  const q=L2<.5?L2*(1+Sx):L2+Sx-L2*Sx,p=2*L2-q;const f=t=>{t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};
+  a[i]=f(H+1/3)*255;a[i+1]=f(H)*255;a[i+2]=f(H-1/3)*255}
+ g.putImageData(D,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=tex.flipY;t.encoding=tex.encoding;t.magFilter=tex.magFilter;t.minFilter=tex.minFilter;t.wrapS=tex.wrapS;t.wrapT=tex.wrapT;RC.set(key,t);return t}
+function graft(m,md,name){const src=MODELS[md]&&MODELS[md].scene.getObjectByName(name);if(!src)return;const bones={};m.traverse(o=>{if(o.isBone)bones[o.name]=o});
+ const cl=src.clone(true);cl.userData.graft=1;cl.visible=true;cl.traverse(o=>{o.userData.graft=1;o.visible=true;if(o.isSkinnedMesh){const sk=o.skeleton;o.bind(new THREE.Skeleton(sk.bones.map(b=>bones[b.name]||b),sk.boneInverses),o.bindMatrix)}});
+ const host=(src.parent&&(bones[src.parent.name]||m.getObjectByName(src.parent.name)))||m;host.add(cl)}
 function buildModel(key,rim){const L=MLOOK[key];const src=MODELS[L.model];
  const g=new THREE.Group();const mats=[];
  const bm=mat('#161311',{r:.45});mats.push(bm);const bR=(L.h||1)>1.3?.46:.38;const base=new THREE.Mesh(new THREE.CylinderGeometry(bR,bR+.03,.07,32),bm);base.position.y=.035;base.castShadow=base.receiveShadow=true;g.add(base);
  const rm=mat(rim,{r:.3,m:.6,e:rim,ei:.35});mats.push(rm);const ring=new THREE.Mesh(new THREE.TorusGeometry(bR+.005,.022,8,48),rm);ring.rotation.x=Math.PI/2;ring.position.y=.072;g.add(ring);
  const m=THREE.SkeletonUtils.clone(src.scene);const opt=OPT[L.model]||[];const show=new Set(L.show||[]);
- m.traverse(o=>{if(opt.includes(o.name))o.visible=show.has(o.name);if(o.isMesh){o.material=o.material.clone();if(L.tint)o.material.color.lerp(col(L.tint),L.ta??.35);mats.push(o.material);o.castShadow=true;o.frustumCulled=false}});
+ if(L.head){const own=m.getObjectByName(L.model==='rogue_hooded'?'Rogue_Head_Hooded':L.model[0].toUpperCase()+L.model.slice(1)+'_Head');if(own)own.visible=false;graft(m,L.head[0],L.head[1])}
+ for(const [md,n] of [...(L.add||[]),...(L.add2||[])])graft(m,md,n);
+ const C=L.col||{};
+ m.traverse(o=>{if(opt.includes(o.name)&&!o.userData.graft)o.visible=show.has(o.name);if((L.hide||[]).includes(o.name))o.visible=false;if(o.isMesh){o.material=o.material.clone();const n=o.name+' '+(o.parent?o.parent.name:'');
+  const part=/Cape|Cloak/.test(n)?'cape':/Hat|Helmet/.test(n)?'hat':/Head/.test(n)?'head':/Body|Arm|Leg/.test(n)?'body':null;const op=part&&C[part];
+  if(L.tint)o.material.color.lerp(col(L.tint),L.ta??.35);
+  if(op){if(op.h||op.s||op.l)o.material.map=recolor(o.material.map,op);if(op.t)o.material.color.lerp(col(op.t),op.ta??.4)}
+  mats.push(o.material);o.castShadow=true;o.frustumCulled=false}});
  for(const a of L.attach||[]){const w=MODELS[a.w].scene.clone(true);w.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(L.tint)o.material.color.lerp(col(L.tint),(L.ta??.35)*.5);mats.push(o.material);o.castShadow=true}});const bone=m.getObjectByName(a.bone||'handslot.r');if(bone)bone.add(w)}
  m.scale.setScalar((L.h||.95)/src.h);m.position.y=.07;g.add(m);
  const mixer=new THREE.AnimationMixer(m);const acts={};for(const clip of src.animations)acts[clip.name]=mixer.clipAction(clip);
