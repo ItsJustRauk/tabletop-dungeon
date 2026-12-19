@@ -130,20 +130,32 @@ function decorate(A){
    const L=light(0xffd070,1.6,6,X,1.2,Z);torchLights.push({L,fl:glow,b:1.6,ph:1});candles(X-.32,Z+.2,2);candles(X+.32,Z-.2,2);A.grail={cup,glow,L}}}
 
  // treasure chests: A.chests['x,y'] = {g, lid} so the game can open them
- A.chests={};
+ // Rauk's painted wood and stone photos on the props (flat colours above until they load)
+ {const TL=new THREE.TextureLoader();
+  TL.load('tex/wood.jpg',t=>{t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.5,.5);
+   for(const [m,c] of [[M.wood,'#e0d6cc'],[M.dark,'#8a7a6a'],[chestWood,'#ffffff'],[lidWood,'#ffffff']]){m.map=t;m.color.set(c);m.needsUpdate=true}});
+  TL.load('tex/wall.jpg',t=>{t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.6,.6);
+   for(const [m,c] of [[M.stone,'#d6d2cc'],[M.pale,'#eeeae2']]){m.map=t;m.bumpMap=t;m.bumpScale=.03;m.color.set(c);m.needsUpdate=true}})}
+ A.chests={};A.cards=[];const chestWood=mat('#5e3c22',{r:.85}),lidWood=mat('#6a4428',{r:.85});
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(at(x,y)!=='$')continue;const g=new THREE.Group();
-  const wd=mat('#5e3c22',{r:.85}),band=M.iron;
+  const wd=chestWood,band=M.iron;
   const b=new THREE.Mesh(new THREE.BoxGeometry(.56,.3,.36),wd);b.position.y=.17;g.add(b);
   for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.BoxGeometry(.04,.31,.37),band);st.position.set(s*.2,.17,0);g.add(st)}
   const lid=new THREE.Group();lid.position.set(0,.32,-.18);g.add(lid);
-  const top=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.56,14,1,false,0,Math.PI),mat('#6a4428',{r:.85}));top.rotation.z=Math.PI/2;top.position.z=.18;lid.add(top);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,.56,14,1,false,0,Math.PI),lidWood);top.rotation.z=Math.PI/2;top.position.z=.18;lid.add(top);
   for(const s of[-1,1]){const st=new THREE.Mesh(new THREE.CylinderGeometry(.185,.185,.04,14,1,false,0,Math.PI),band);st.rotation.z=Math.PI/2;st.position.set(s*.2,0,.18);lid.add(st)}
   const lock=new THREE.Mesh(new THREE.BoxGeometry(.08,.1,.03),band);lock.position.set(0,.3,.19);g.add(lock);
   const coins=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,.08,12),mat('#f0c050',{m:.9,r:.25,e:'#a06a10',ei:.4}));coins.scale.z=.6;coins.position.y=.3;coins.visible=false;g.add(coins);
   g.traverse(o=>{o.castShadow=true;o.receiveShadow=true});
   // face away from the nearest wall
   const face=SOLID.includes(at(x,y-1)||'#')?0:SOLID.includes(at(x,y+1)||'#')?Math.PI:SOLID.includes(at(x-1,y)||'#')?Math.PI/2:-Math.PI/2;
-  g.rotation.y=face;g.position.set(wx(x),.06,wz(y));props.add(g);A.chests[x+','+y]={g,lid,coins,lock}}
+  g.rotation.y=face;g.position.set(wx(x),.06,wz(y));props.add(g);
+  // once opened, the chest becomes Rauk's painted open-chest standee (billboard like the figures)
+  const card=new THREE.Group();card.position.set(wx(x),.06,wz(y));card.visible=false;props.add(card);A.cards.push(card);
+  A.chests[x+','+y]={g,lid,coins,lock,card}}
+ new THREE.TextureLoader().load('tex/chest_open.webp',t=>{t.encoding=THREE.sRGBEncoding;const h=.85,w=h*t.image.width/t.image.height;const geo=new THREE.PlaneGeometry(w,h);geo.translate(0,h/2-.06,0);
+  const m=new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:.85,emissive:new THREE.Color(.22,.22,.22),emissiveMap:t});
+  for(const c of A.cards){const me=new THREE.Mesh(geo,m);me.castShadow=true;me.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:t,alphaTest:.5});c.add(me)}})
 
  // static-grass tufts and moss, like the miniature bases: along the foot of walls and in corners
  {const blade=new THREE.ConeGeometry(.012,.09,4);blade.translate(0,.045,0);const tufts=[];
