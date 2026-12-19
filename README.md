@@ -9,3 +9,5 @@ A browser prototype of a turn-based fantasy dungeon crawler that looks like a re
 Play it at https://itsjustrauk.github.io/tabletop-dungeon/
 
 Everything is in `index.html` (three.js r128 from cdnjs). Open it in a browser to run it locally.
+
+Miniatures: [KayKit Adventurers and Skeletons](https://kaylousberg.com) by Kay Lousberg, CC0.

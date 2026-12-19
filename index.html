@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tabletop dungeon prototype</title>
-<meta name="claude:search" content="A turn-based fantasy dungeon crawler that looks like a tabletop wargame, with painted miniatures on a stone dungeon board sitting on a wooden table. Pick a party of four heroes from ten classes, then fight goblins, skeletons, orcs and an ogre chieftain with dice-rolled attacks, spells and healing. Plays solo or with two players taking turns on one screen.">
+<meta name="claude:search" content="A turn-based fantasy dungeon crawler that looks like a tabletop wargame, with painted miniatures on a stone dungeon board sitting on a wooden table. Pick a party of four heroes from ten classes, then fight skeletons, orcs and an ogre chieftain with dice-rolled attacks, spells and healing. Plays solo or with two players taking turns on one screen.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -127,12 +127,12 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 
 <div id="menu" class="overlay hide"><div class="box">
  <h1>The Ogre's Cellar</h1>
- <p>A goblin warband and their ogre chieftain have taken the old cellars. Pick your heroes, roll initiative, and clear the dungeon.</p>
+ <p>The dead have risen in the old cellars, and an orc warband led by an ogre chieftain is digging for what they guard. Pick your heroes, roll initiative, and clear the dungeon.</p>
  <div class="modes">
   <button class="mode" id="m1"><h3>Solo</h3><span>Pick 4 heroes and control the whole party.</span></button>
   <button class="mode" id="m2"><h3>Two players</h3><span>Each player picks 2 heroes. Take turns on this screen.</span></button>
  </div>
- <small>Prototype · D&amp;D 5e SRD-style rules · Online join by link comes next</small>
+ <small>Prototype · D&amp;D 5e SRD-style rules · Online join by link comes next<br>Miniatures: KayKit by Kay Lousberg (CC0)</small>
 </div></div>
 
 <div id="select" class="overlay hide"><div class="wrap">
@@ -176,6 +176,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -280,14 +282,14 @@ const HEROES=[
  look:{build:'f',skin:'#e6b892',hair:'#121014',hairStyle:'pony',armor:'#26262c',cloth:'#33333d',trim:'#a8243a',cape:'#1d1d24',hood:1,weapon:'daggers',legs:'cloth'},
  abilities:[
   {id:'atk',name:'Rapier',cost:'action',kind:'weapon',range:1,atk:7,dmg:[1,8,4],type:'piercing',hits:1,desc:'Melee strike.'},
-  {id:'bow',name:'Shortbow',cost:'action',kind:'weapon',range:16,atk:7,dmg:[1,6,4],type:'piercing',hits:1,desc:'Ranged shot.'},
+  {id:'bow',name:'Throwing Knife',cost:'action',kind:'weapon',range:12,atk:7,dmg:[1,6,4],type:'piercing',hits:1,desc:'Ranged shot.'},
   {id:'dash',name:'Cunning Dash',cost:'bonus',kind:'dash',desc:'Double your movement this turn.'}]},
 {id:'ranger',name:'Rowan Thorne',cls:'Ranger',sub:'Hunter',role:'DPS',race:'Wood Elf',hp:44,ac:16,speed:7,init:4,
- blurb:'Archery fighting style, two arrows a turn, and Hunter\'s Mark.',
+ blurb:'Archery fighting style, two bolts a turn, and Hunter\'s Mark.',
  passives:['Extra Attack','Archery +2'],
  look:{build:'m',skin:'#e3bb94',hair:'#e2ddd0',hairStyle:'long',ears:'elf',armor:'#4a3a28',cloth:'#2f4a32',trim:'#b9a26a',cape:'#2f4a32',hood:1,weapon:'bow',legs:'cloth'},
  abilities:[
-  {id:'bow',name:'Longbow',cost:'action',kind:'weapon',range:20,atk:9,dmg:[1,8,4],type:'piercing',hits:2,desc:'Two arrows.'},
+  {id:'bow',name:'Heavy Crossbow',cost:'action',kind:'weapon',range:20,atk:9,dmg:[1,8,4],type:'piercing',hits:2,desc:'Two crossbow bolts.'},
   {id:'atk',name:'Shortswords',cost:'action',kind:'weapon',range:1,atk:7,dmg:[1,6,4],type:'slashing',hits:2,desc:'Two blade strikes.'},
   {id:'mark',name:'Hunter\'s Mark',cost:'bonus',kind:'mark',range:18,desc:'Your hits on the marked enemy add 1d6.'}]},
 {id:'warlock',name:'Lucian Graves',cls:'Warlock',sub:'The Fiend',role:'DPS',race:'Human',hp:38,ac:13,speed:6,init:2,
@@ -303,13 +305,13 @@ const HEROES=[
 
 /* ================= MONSTERS ================= */
 const MON={
- g:{name:'Goblin',hp:7,ac:15,speed:6,init:2,sv:{dex:2,con:0,wis:-1},atks:[{name:'Scimitar',range:1,atk:4,dmg:[1,6,2],type:'slashing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
+ g:{name:'Skeleton Minion',undead:1,hp:7,ac:15,speed:6,init:2,sv:{dex:2,con:0,wis:-1},atks:[{name:'Bone Blade',range:1,atk:4,dmg:[1,6,2],type:'slashing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
    look:{build:'m',scale:.7,skin:'#6f8f3a',hairStyle:'none',ears:'gob',cloth:'#5b4630',armor:'#4b3b2a',torso:'cloth',weapon:'scimitar',legs:'cloth'}},
- a:{name:'Goblin Archer',hp:7,ac:13,speed:6,init:2,ranged:1,sv:{dex:2,con:0,wis:-1},atks:[{name:'Dagger',range:1,atk:4,dmg:[1,4,2],type:'piercing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
+ a:{name:'Skeleton Archer',undead:1,hp:7,ac:13,speed:6,init:2,ranged:1,sv:{dex:2,con:0,wis:-1},atks:[{name:'Dagger',range:1,atk:4,dmg:[1,4,2],type:'piercing'},{name:'Crossbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
    look:{build:'m',scale:.7,skin:'#7c9a40',hairStyle:'none',ears:'gob',cloth:'#4e5a30',armor:'#4b3b2a',torso:'cloth',weapon:'bow',hood:1,cape:'#3f4a28',legs:'cloth'}},
- B:{name:'Bugbear',hp:27,ac:16,speed:6,init:2,sv:{dex:2,con:1,wis:0},atks:[{name:'Morningstar',range:1,atk:4,dmg:[2,8,2],type:'piercing'}],
+ B:{name:'Skeleton Warrior',undead:1,hp:27,ac:16,speed:6,init:2,sv:{dex:2,con:1,wis:0},atks:[{name:'Bone Axe',range:1,atk:4,dmg:[2,8,2],type:'slashing'}],
    look:{build:'big',scale:1.1,skin:'#8a5a32',hair:'#5a3a1e',hairStyle:'short',ears:'gob',armor:'#3d3a36',cloth:'#4a3220',fur:'#6a4a2a',weapon:'morningstar',pauldrons:1}},
- s:{name:'Skeleton',hp:13,ac:13,speed:6,init:2,ranged:1,undead:1,sv:{dex:2,con:2,wis:-1},atks:[{name:'Shortsword',range:1,atk:4,dmg:[1,6,2],type:'piercing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
+ s:{name:'Skeleton Mage',hp:13,ac:12,speed:6,init:2,ranged:1,undead:1,sv:{dex:2,con:2,wis:-1},atks:[{name:'Staff',range:1,atk:4,dmg:[1,6,2],type:'bludgeoning'},{name:'Bone Bolt',range:12,atk:4,dmg:[1,10,2],type:'necrotic',spell:1}],
    look:{build:'skel',skin:'#e4dcc6',cloth:'#3a3530',armor:'#6d6252',weapon:'bow',eyes:'#ff3b2f',hairStyle:'none',legs:'skin',torso:'skin'}},
  o:{name:'Orc',hp:15,ac:13,speed:6,init:1,aggressive:1,sv:{dex:1,con:3,wis:0},atks:[{name:'Greataxe',range:1,atk:5,dmg:[1,12,3],type:'slashing'},{name:'Javelin',range:6,atk:5,dmg:[1,6,3],type:'piercing'}],
    look:{build:'big',skin:'#6f7d55',hair:'#151515',hairStyle:'mohawk',tusks:1,armor:'#3a3a3e',cloth:'#4a2a1a',weapon:'axe',pauldrons:1,legs:'cloth'}},
@@ -477,6 +479,54 @@ function buildMini(L,rim){
  return g;
 }
 
+
+/* ================= KAYKIT MODELS (CC0, Kay Lousberg) ================= */
+const OPT={knight:['1H_Sword_Offhand','Badge_Shield','Rectangle_Shield','Round_Shield','Spike_Shield','1H_Sword','2H_Sword','Knight_Helmet','Knight_Cape'],
+ barbarian:['1H_Axe_Offhand','Barbarian_Round_Shield','1H_Axe','2H_Axe','Mug','Barbarian_Hat','Barbarian_Cape'],
+ mage:['Spellbook','Spellbook_open','1H_Wand','2H_Staff','Mage_Hat','Mage_Cape'],
+ rogue:['Knife_Offhand','1H_Crossbow','2H_Crossbow','Knife','Throwable','Rogue_Cape']};OPT.rogue_hooded=OPT.rogue;
+const MLOOK={
+ paladin:{model:'knight',show:['1H_Sword','Badge_Shield','Knight_Cape'],tint:'#dfe8ff',ta:.25},
+ fighter:{model:'knight',show:['2H_Sword','Knight_Helmet','Knight_Cape'],tint:'#ff8a7a',ta:.35,idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
+ barbarian:{model:'barbarian',show:['2H_Axe','Barbarian_Cape'],idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'},
+ cleric:{model:'knight',show:['1H_Sword','Round_Shield','Knight_Cape'],tint:'#ffe39a',ta:.45},
+ bard:{model:'rogue',show:['Knife','Rogue_Cape'],tint:'#e090ff',ta:.6,atk:'1H_Melee_Attack_Stab'},
+ druid:{model:'rogue_hooded',show:['Rogue_Cape'],attach:[{w:'w_staff'}],tint:'#c8ff9a',ta:.5,atk:'2H_Melee_Attack_Chop'},
+ wizard:{model:'mage',show:['2H_Staff','Mage_Hat','Mage_Cape'],tint:'#ff9a8a',ta:.25},
+ rogue:{model:'rogue_hooded',show:['Knife','Knife_Offhand','Rogue_Cape'],tint:'#6a6078',ta:.7,atk:'Dualwield_Melee_Attack_Slice',ranged:'1H_Ranged_Shoot'},
+ ranger:{model:'rogue',show:['2H_Crossbow','Rogue_Cape'],tint:'#d0a070',ta:.6,ranged:'2H_Ranged_Shoot',atk:'1H_Melee_Attack_Slice_Diagonal'},
+ warlock:{model:'mage',show:['Spellbook_open','1H_Wand','Mage_Cape'],tint:'#a090c0',ta:.5},
+ g:{model:'sk_minion',attach:[{w:'w_sk_blade'}],h:.82},
+ a:{model:'sk_rogue',attach:[{w:'w_sk_crossbow'}],h:.86,ranged:'1H_Ranged_Shoot'},
+ B:{model:'sk_warrior',attach:[{w:'w_sk_axe'},{w:'w_sk_shield',bone:'handslot.l'}],h:1.02},
+ s:{model:'sk_mage',attach:[{w:'w_sk_staff'}],h:.9},
+ o:{model:'barbarian',show:['1H_Axe','Barbarian_Round_Shield'],tint:'#8fb070',ta:.55,h:1.0},
+ O:{model:'barbarian',show:['2H_Axe','Barbarian_Hat','Barbarian_Cape'],tint:'#b0a070',ta:.4,h:1.5,idle:'2H_Melee_Idle',atk:'2H_Melee_Attack_Chop'}};
+const MODELS={};const MFILES=['knight','barbarian','mage','rogue','rogue_hooded','sk_minion','sk_rogue','sk_warrior','sk_mage','w_staff','w_sk_blade','w_sk_axe','w_sk_crossbow','w_sk_staff','w_sk_shield'];
+let useModels=false;
+async function loadModels(onp){if(!THREE.GLTFLoader||!THREE.SkeletonUtils)throw new Error('loader missing');const L=new THREE.GLTFLoader();const prog={};const tick=()=>onp(Object.values(prog).reduce((a,b)=>a+b,0)/MFILES.length);
+ await Promise.all(MFILES.map(n=>new Promise((res,rej)=>L.load('models/'+n+'.glb',g=>{MODELS[n]=g;prog[n]=1;tick();res()},e=>{if(e.total){prog[n]=e.loaded/e.total;tick()}},rej))));
+ for(const n of MFILES){if(n[0]==='w')continue;const g=MODELS[n];g.scene.updateMatrixWorld(true);const hd=g.scene.getObjectByName('head');const v=new THREE.Vector3();hd.getWorldPosition(v);g.h=v.y*1.75}
+ useModels=true}
+function buildModel(key,rim){const L=MLOOK[key];const src=MODELS[L.model];
+ const g=new THREE.Group();const mats=[];
+ const bm=mat('#161311',{r:.45});mats.push(bm);const bR=(L.h||1)>1.3?.46:.38;const base=new THREE.Mesh(new THREE.CylinderGeometry(bR,bR+.03,.07,32),bm);base.position.y=.035;base.castShadow=base.receiveShadow=true;g.add(base);
+ const rm=mat(rim,{r:.3,m:.6,e:rim,ei:.35});mats.push(rm);const ring=new THREE.Mesh(new THREE.TorusGeometry(bR+.005,.022,8,48),rm);ring.rotation.x=Math.PI/2;ring.position.y=.072;g.add(ring);
+ const m=THREE.SkeletonUtils.clone(src.scene);const opt=OPT[L.model]||[];const show=new Set(L.show||[]);
+ m.traverse(o=>{if(opt.includes(o.name))o.visible=show.has(o.name);if(o.isMesh){o.material=o.material.clone();if(L.tint)o.material.color.lerp(col(L.tint),L.ta??.35);mats.push(o.material);o.castShadow=true;o.frustumCulled=false}});
+ for(const a of L.attach||[]){const w=MODELS[a.w].scene.clone(true);w.traverse(o=>{if(o.isMesh){o.material=o.material.clone();if(L.tint)o.material.color.lerp(col(L.tint),(L.ta??.35)*.5);mats.push(o.material);o.castShadow=true}});const bone=m.getObjectByName(a.bone||'handslot.r');if(bone)bone.add(w)}
+ m.scale.setScalar((L.h||.95)/src.h);m.position.y=.07;g.add(m);
+ const mixer=new THREE.AnimationMixer(m);const acts={};for(const clip of src.animations)acts[clip.name]=mixer.clipAction(clip);
+ g.userData={mats,body:m,mixer,acts,cur:null,L};
+ playAnim(g,L.idle||'Idle');mixer.update(Math.random()*2);return g}
+function playAnim(g,name,once=false,fade=.18){const u=g.userData;if(!u.mixer)return null;const a=u.acts[name]||u.acts.Idle;if(!a)return null;
+ const prev=u.cur;a.reset();a.enabled=true;a.setEffectiveWeight(1);a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=once;a.play();if(prev&&prev!==a){a.crossFadeFrom(prev,fade,false)}u.cur=a;return a}
+const idleOf=c=>c.mesh.userData.L&&c.mesh.userData.L.idle||'Idle';
+function once(c,name){const g=c.mesh,u=g.userData;if(!u.mixer)return Promise.resolve();const a=playAnim(g,name,true);if(!a)return Promise.resolve();
+ return new Promise(r=>{const f=e=>{if(e.action===a){u.mixer.removeEventListener('finished',f);if(!c.dead&&c.hp>0&&u.cur===a)playAnim(g,idleOf(c));r()}};u.mixer.addEventListener('finished',f)})}
+function makeMini(c){const key=c.side==='hero'?c.def.id:c.mkey;const rim=c.side==='hero'?(c.owner===2?'#4fc3c9':'#e2b24f'):'#b3261e';
+ if(useModels&&MLOOK[key])return buildModel(key,rim);return buildMini(c.def.look,rim)}
+
 /* ================= CAMERA CONTROL ================= */
 const cam={th:.35,ph:.88,r:19,tx:0,tz:1.2,want:null};
 function placeCam(){const c=cam;camera.position.set(c.tx+c.r*Math.sin(c.ph)*Math.sin(c.th),c.r*Math.cos(c.ph),c.tz+c.r*Math.sin(c.ph)*Math.cos(c.th));camera.lookAt(c.tx,0,c.tz)}
@@ -522,7 +572,7 @@ function los(a,b){const x0=a.x+.5,y0=a.y+.5,x1=b.x+.5,y1=b.y+.5;const n=Math.cei
 
 function mkCreature(def,side,x,y,extra={}){const c={cid:++CID,def,side,name:def.name,hp:def.hp,max:def.hp,ac:def.ac,speed:def.speed,x,y,cond:{},uses:{},toggles:{},ds:{s:0,f:0},temp:0,...extra};
  if(def.abilities)for(const a of def.abilities)if(a.uses)c.uses[a.id]=a.uses;
- c.mesh=buildMini(def.look,side==='hero'?(c.owner===2?'#4fc3c9':'#e2b24f'):'#b3261e');c.mesh.position.set(wx(x),0,wz(y));c.mesh.rotation.y=side==='hero'?Math.PI*.85:0;c.mesh.traverse(o=>o.userData.cid=c.cid);scene.add(c.mesh);return c}
+ c.mesh=makeMini(c);c.mesh.position.set(wx(x),0,wz(y));c.mesh.rotation.y=side==='hero'?.3:0;c.mesh.traverse(o=>o.userData.cid=c.cid);scene.add(c.mesh);return c}
 function faceTo(c,t){const a=Math.atan2(wx(t.x)-wx(c.x),wz(t.y)-wz(c.y));c.mesh.rotation.y=a}
 
 /* ================= ANIMATION ================= */
@@ -532,17 +582,17 @@ const floats=[];
 function floatText(c,txt,color){const el=document.createElement('div');el.className='fl';el.textContent=txt;el.style.color=color;$('#floats').appendChild(el);floats.push({el,p:new THREE.Vector3(c.mesh.position.x,1.1*(c.def.look.scale||1),c.mesh.position.z),t0:performance.now()})}
 async function flash(c,hex){const ms=c.mesh.userData.mats;const e=col(hex);for(const m of ms){m.userData.e0=m.userData.e0||m.emissive.clone();m.emissive.copy(e)}await sleep(160);for(const m of ms)m.emissive.copy(m.userData.e0)}
 async function walk(c,path){for(const [x,y] of path){const fx=c.mesh.position.x,fz=c.mesh.position.z,tx=wx(x),tz=wz(y);c.mesh.rotation.y=Math.atan2(tx-fx,tz-fz);
-  await tween(150,p=>{c.mesh.position.set(fx+(tx-fx)*p,Math.sin(p*Math.PI)*.12,fz+(tz-fz)*p)});c.x=x;c.y=y;
-  if(!S.combat||c.side==='hero'){if(checkSight()&&!S.combat)return true}}return false}
-async function lunge(a,t){faceTo(a,t);const fx=a.mesh.position.x,fz=a.mesh.position.z,dx=(wx(t.x)-fx)*.35,dz=(wz(t.y)-fz)*.35;
+  if(c.mesh.userData.mixer&&c.mesh.userData.cur!==c.mesh.userData.acts.Walking_A)playAnim(c.mesh,'Walking_A');await tween(230,p=>{c.mesh.position.set(fx+(tx-fx)*p,c.mesh.userData.mixer?0:Math.sin(p*Math.PI)*.12,fz+(tz-fz)*p)});c.x=x;c.y=y;
+  if(!S.combat||c.side==='hero'){if(checkSight()&&!S.combat){playAnim(c.mesh,idleOf(c));return true}}}if(c.mesh.userData.mixer)playAnim(c.mesh,idleOf(c));return false}
+async function lunge(a,t,an){faceTo(a,t);if(a.mesh.userData.mixer){once(a,an||a.mesh.userData.L.atk||'1H_Melee_Attack_Slice_Diagonal');await sleep(430);return}const fx=a.mesh.position.x,fz=a.mesh.position.z,dx=(wx(t.x)-fx)*.35,dz=(wz(t.y)-fz)*.35;
  await tween(110,p=>a.mesh.position.set(fx+dx*p,0,fz+dz*p));await tween(150,p=>a.mesh.position.set(fx+dx*(1-p),0,fz+dz*(1-p)))}
-async function bolt(a,t,hex,size=.07){faceTo(a,t);const m=new THREE.Mesh(new THREE.SphereGeometry(size,10,8),mat(hex,{e:hex,ei:3}));scene.add(m);const L=new THREE.PointLight(col(hex),1.2,3,2);m.add(L);
+async function bolt(a,t,hex,size=.07,an){faceTo(a,t);if(a.mesh.userData.mixer&&an){once(a,an);await sleep(an.includes('Ranged')?330:450)}const m=new THREE.Mesh(new THREE.SphereGeometry(size,10,8),mat(hex,{e:hex,ei:3}));scene.add(m);const L=new THREE.PointLight(col(hex),1.2,3,2);m.add(L);
  const f=new THREE.Vector3(wx(a.x),.7,wz(a.y)),to=new THREE.Vector3(t.x!==undefined?wx(t.x):0,.55,wz(t.y));const n=f.distanceTo(to);
  await tween(Math.max(160,n*55),p=>{m.position.lerpVectors(f,to,p);m.position.y+=Math.sin(p*Math.PI)*n*.06});scene.remove(m)}
 async function boom(x,y,r,hex){const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),mat(hex,{e:hex,ei:2.5,t:1,o:.7}));m.position.set(wx(x),.3,wz(y));scene.add(m);const L=new THREE.PointLight(col(hex),4,r*4+4,2);L.position.set(wx(x),1.5,wz(y));scene.add(L);
  await tween(420,p=>{m.scale.setScalar(.2+p*(r+.5));m.material.opacity=.75*(1-p);L.intensity=4*(1-p)});scene.remove(m);scene.remove(L)}
-async function fall(c){const b=c.mesh.userData.body;await tween(300,p=>{b.rotation.x=-p*Math.PI/2*.92;b.position.y=p*.06;b.position.z=-p*.3})}
-async function rise(c){const b=c.mesh.userData.body;await tween(250,p=>{b.rotation.x=-(1-p)*Math.PI/2*.92;b.position.y=(1-p)*.06;b.position.z=-(1-p)*.3})}
+async function fall(c){if(c.mesh.userData.mixer){const p=once(c,'Death_A');await Promise.race([p,sleep(1400)]);return}const b=c.mesh.userData.body;await tween(300,p=>{b.rotation.x=-p*Math.PI/2*.92;b.position.y=p*.06;b.position.z=-p*.3})}
+async function rise(c){if(c.mesh.userData.mixer){playAnim(c.mesh,idleOf(c),false,.4);await sleep(400);return}const b=c.mesh.userData.body;await tween(250,p=>{b.rotation.x=-(1-p)*Math.PI/2*.92;b.position.y=(1-p)*.06;b.position.z=-(1-p)*.3})}
 async function vanish(c){await sleep(250);const ms=c.mesh.userData.mats;ms.forEach(m=>{m.transparent=true});await tween(500,p=>{c.mesh.position.y=-p*.25;ms.forEach(m=>m.opacity=1-p)});scene.remove(c.mesh)}
 
 /* ================= UI HELPERS ================= */
@@ -574,13 +624,14 @@ async function damage(t,amt,src,{type='',crit=false,attack=false}={}){
  if(t.inactive)activate(t.group,false);
  if(t.side==='hero'&&t.hp<=0){t.ds.f+=crit?2:1;floatText(t,'death save failed','#ff7a5a');log(`${nm(t)} is hit while down: ${t.ds.f} failed death save${t.ds.f>1?'s':''}.`,'crit');if(t.ds.f>=3)await die(t);renderAll();return}
  t.hp-=amt;floatText(t,'-'+amt,crit?'#ff5a3a':'#ffd2a0');flash(t,'#ff2a10');
+ if(t.hp>0&&t.mesh.userData.mixer)once(t,'Hit_A');
  if(t.hp<=0){const over=-t.hp;t.hp=0;
   if(t.side==='mon'){t.dead=1;log(`${nm(t)} is slain!`,'sys');removeFromOrder(t);fall(t).then(()=>vanish(t));t.gone=1;
    if(src&&src.def.id==='warlock'&&conscious(src)){src.temp=Math.max(src.temp,9);log(`${nm(src)} gains 9 temporary HP (Dark One's Blessing).`,'heal')}}
   else if(over>=t.max){await die(t)}
   else{t.ds={s:0,f:0};t.stable=0;log(`${nm(t)} falls unconscious!`,'crit');fall(t)}}
  renderAll()}
-async function die(t){t.dead=1;t.hp=0;log(`${nm(t)} has died.`,'crit');floatText(t,'DEAD','#ff3a2a');removeFromOrder(t);if(t.mesh.userData.body.rotation.x===0)await fall(t);t.mesh.userData.mats.forEach(m=>m.color.multiplyScalar(.45))}
+async function die(t){t.dead=1;t.hp=0;log(`${nm(t)} has died.`,'crit');floatText(t,'DEAD','#ff3a2a');removeFromOrder(t);if(!t.mesh.userData.mixer&&t.mesh.userData.body.rotation.x===0)await fall(t);t.mesh.userData.mats.forEach(m=>m.color.multiplyScalar(.45))}
 async function heal(t,amt,src){if(t.dead)return;const was=t.hp;t.hp=Math.min(t.max,t.hp+amt);floatText(t,'+'+(t.hp-was),'#7aff8a');flash(t,'#30ff60');
  if(was<=0&&t.hp>0){t.ds={s:0,f:0};t.stable=0;log(`${nm(t)} is back on their feet!`,'heal');await rise(t)}renderAll()}
 async function save(t,sv,dc){const b=t.def.sv?t.def.sv[sv]:0;const r=d(20);const ok=r+b>=dc;return {ok,r,b}}
@@ -623,7 +674,7 @@ async function useAbility(c,ab,tg){
  if(ab.kind==='weapon'||ab.kind==='spellatk'){
   if(ab.reckless)c.cond.reckless=1;
   const ranged=ab.range>1;
-  if(ranged)await bolt(c,t,ab.kind==='weapon'?'#d8c8a0':ab.type==='fire'?'#ff7a2a':'#b07aff',ab.kind==='weapon'?.03:.07);else await lunge(c,t);
+  if(ranged)await bolt(c,t,ab.kind==='weapon'?'#d8c8a0':ab.type==='fire'?'#ff7a2a':'#b07aff',ab.kind==='weapon'?.03:.07,ab.kind==='weapon'?(c.mesh.userData.L&&c.mesh.userData.L.ranged||'1H_Ranged_Shoot'):'Spellcast_Shoot');else await lunge(c,t);
   const R_=await attackRoll(c,t,{atk:ab.atk,adv:ab.adv,ranged});
   if(R_.hit){let dmg=dmgRoll(ab.dmg,R_.crit,ab.gwf),extra=[];
    if(c.cond.raging>0&&!ranged&&ab.kind==='weapon'){dmg+=2;extra.push('rage +2')}
@@ -634,11 +685,11 @@ async function useAbility(c,ab,tg){
    log(`${nm(c)} ${ab.name}: ${R_.txt} vs AC ${acOf(t)}. <span class="${R_.crit?'crit':'hit'}">${R_.crit?'CRITICAL ':''}Hit for ${dmg}</span>${extra.length?' ('+extra.join(', ')+')':''} on ${nm(t)}.`);
    await damage(t,dmg,c,{crit:R_.crit,attack:true})}
   else{log(`${nm(c)} ${ab.name}: ${R_.txt} vs AC ${acOf(t)}. <span class="miss">Miss.</span>`,'');floatText(t,'miss','#c8bca8');if(t.inactive)activate(t.group,false)}}
- else if(ab.kind==='auto'){for(let i=0;i<ab.darts;i++){if(t.gone)break;await bolt(c,t,'#c08aff',.05);const v=rollDice(1,4)+1;log(`${nm(c)} Magic Missile dart hits ${nm(t)} for ${v}.`,'hit');await damage(t,v,c)}}
+ else if(ab.kind==='auto'){for(let i=0;i<ab.darts;i++){if(t.gone)break;await bolt(c,t,'#c08aff',.05,i===0?'Spellcast_Shoot':null);const v=rollDice(1,4)+1;log(`${nm(c)} Magic Missile dart hits ${nm(t)} for ${v}.`,'hit');await damage(t,v,c)}}
  else if(ab.kind==='save'){
   const area=ab.radius?areaTiles(tg.x,tg.y,ab.radius):[{x:t.x,y:t.y}];
   const hex=ab.type==='fire'?'#ff6a1a':ab.type==='radiant'?'#fff0a0':ab.type==='thunder'?'#9ac8ff':'#d08aff';
-  if(ab.radius){await bolt(c,tg,hex,.1);boom(tg.x,tg.y,ab.radius,hex);await sleep(250)}else{await bolt(c,t,hex,.06)}
+  if(ab.radius){await bolt(c,tg,hex,.1,'Spellcast_Shoot');boom(tg.x,tg.y,ab.radius,hex);await sleep(250)}else{await bolt(c,t,hex,.06,'Spellcast_Shoot')}
   const victims=area.map(p=>occ(p.x,p.y)).filter(v=>v&&!v.dead&&!(ab.sculpt&&v.side==='hero'));
   if(!victims.length)log(`${nm(c)} casts ${ab.name}, but it hits no one.`);
   for(const v of victims){const full=dmgRoll(ab.dmg,false);const sv=await save(v,ab.save,ab.dc);const dmg=sv.ok?(ab.half?Math.floor(full/2):0):full;
@@ -646,11 +697,11 @@ async function useAbility(c,ab,tg){
    if(!sv.ok&&ab.cond)v.cond[ab.cond]=1;
    if(dmg>0)await damage(v,dmg,c);else{floatText(v,'saved','#c8bca8');if(v.inactive)activate(v.group,false)}}
   dice(ab.name,`${victims.length} target${victims.length===1?'':'s'} · DC ${ab.dc} ${ab.save.toUpperCase()} save`)}
- else if(ab.kind==='heal'){await bolt(c,t,'#7aff8a',.05);const v=rollDice(ab.heal[0],ab.heal[1])+ab.heal[2];log(`${nm(c)} ${ab.name} heals ${nm(t)} for <span class="heal">${v}</span>.`,'');await heal(t,v,c)}
+ else if(ab.kind==='heal'){await bolt(c,t,'#7aff8a',.05,'Spellcast_Raise');const v=rollDice(ab.heal[0],ab.heal[1])+ab.heal[2];log(`${nm(c)} ${ab.name} heals ${nm(t)} for <span class="heal">${v}</span>.`,'');await heal(t,v,c)}
  else if(ab.kind==='selfheal'){const v=rollDice(ab.heal[0],ab.heal[1])+ab.heal[2];log(`${nm(c)} uses ${ab.name} and heals <span class="heal">${v}</span>.`);await heal(c,v,c)}
- else if(ab.kind==='buff'){await bolt(c,t,'#ffe07a',.05);if(ab.buff==='shield'){t.cond.shield=10;log(`${nm(t)} is protected by Shield of Faith (+2 AC).`,'heal')}else{t.cond.inspired=1;log(`${nm(t)} is inspired (+1d8 on next attack).`,'heal')}floatText(t,ab.name,'#ffe07a')}
- else if(ab.kind==='rage'){c.cond.raging=10;log(`${nm(c)} flies into a RAGE!`,'crit');floatText(c,'RAGE','#ff4a2a');flash(c,'#ff2a00')}
- else if(ab.kind==='aura'){c.cond.guardians=10;log(`${nm(c)} summons Spirit Guardians.`,'heal');boom(c.x,c.y,2,'#fff0a0')}
+ else if(ab.kind==='buff'){await bolt(c,t,'#ffe07a',.05,'Spellcast_Raise');if(ab.buff==='shield'){t.cond.shield=10;log(`${nm(t)} is protected by Shield of Faith (+2 AC).`,'heal')}else{t.cond.inspired=1;log(`${nm(t)} is inspired (+1d8 on next attack).`,'heal')}floatText(t,ab.name,'#ffe07a')}
+ else if(ab.kind==='rage'){c.cond.raging=10;if(c.mesh.userData.mixer)once(c,'Cheer');log(`${nm(c)} flies into a RAGE!`,'crit');floatText(c,'RAGE','#ff4a2a');flash(c,'#ff2a00')}
+ else if(ab.kind==='aura'){c.cond.guardians=10;if(c.mesh.userData.mixer)once(c,'Spellcast_Raise');log(`${nm(c)} summons Spirit Guardians.`,'heal');boom(c.x,c.y,2,'#fff0a0')}
  else if(ab.kind==='mark'){for(const m of mons())if(m.markedBy===c.cid)m.markedBy=0;t.markedBy=c.cid;log(`${nm(c)} uses ${ab.name} on ${nm(t)}.`);floatText(t,ab.name,'#b07aff');if(t.inactive)activate(t.group,false)}
  else if(ab.kind==='teleport'){await boom(c.x,c.y,.3,'#c0b0ff');c.x=tg.x;c.y=tg.y;c.mesh.position.set(wx(c.x),0,wz(c.y));boom(c.x,c.y,.3,'#c0b0ff');log(`${nm(c)} Misty Steps away.`);checkSight()}
  else if(ab.kind==='dash'){c.moveLeft+=c.speed;log(`${nm(c)} dashes.`)}
@@ -731,7 +782,7 @@ async function monsterAI(m){
   if(ranged&&visible().length){await doAttacks(()=>visible()[0],ranged)}}
  else if(ranged&&visible().length)await doAttacks(()=>visible()[0],ranged)}
 async function monsterAttack(m,t,atk){
- if(atk.range>1)await bolt(m,t,'#d8c8a0',.03);else await lunge(m,t);
+ if(atk.range>1)await bolt(m,t,atk.spell?'#7aff9a':'#d8c8a0',atk.spell?.07:.03,atk.spell?'Spellcast_Shoot':(m.mesh.userData.L&&m.mesh.userData.L.ranged||'1H_Ranged_Shoot'));else await lunge(m,t);
  const R_=await attackRoll(m,t,{atk:atk.atk,ranged:atk.range>1});
  if(R_.hit){const v=dmgRoll(atk.dmg,R_.crit);log(`${nm(m)} ${atk.name}: ${R_.txt} vs AC ${acOf(t)}. <span class="${R_.crit?'crit':'hit'}">${R_.crit?'CRITICAL ':''}Hit for ${v}</span> on ${nm(t)}.`);await damage(t,v,m,{crit:R_.crit,attack:true})}
  else{log(`${nm(m)} ${atk.name}: ${R_.txt} vs AC ${acOf(t)}. <span class="miss">Miss.</span>`);floatText(t,'miss','#c8bca8')}}
@@ -814,7 +865,7 @@ $('#logbtn').onclick=()=>{const L=$('#log');if(innerWidth<=820)L.classList.toggl
 $('#helpbtn').onclick=()=>$('#help').classList.remove('hide');$('#closehelp').onclick=()=>$('#help').classList.add('hide');
 $('#restart').onclick=()=>{$('#end').classList.add('hide');toMenu()};$('#again').onclick=()=>{$('#end').classList.add('hide');toMenu()};
 
-function finish(win){if(S.phase!=='play')return;S.phase='over';S.busy=false;
+function finish(win){if(S.phase!=='play')return;S.phase='over';S.busy=false;if(win)for(const h of heroes())if(conscious(h)&&h.mesh.userData.mixer)playAnim(h.mesh,'Cheer');
  setTimeout(()=>{$('#endt').textContent=win?'Victory!':'Defeat';const alive=heroes().filter(h=>!h.dead).length;
   $('#endp').textContent=win?`Grukk the Ogre Chief is dead and the cellar is yours. ${alive} of 4 heroes made it out alive.`:'Your party has fallen in the dark. Try a different party or a new plan.';$('#end').classList.remove('hide')},900)}
 
@@ -839,7 +890,7 @@ $('#go').onclick=startGame;
 function startGame(){CID=0;S.cs=[];$('#log').innerHTML='';
  const spots=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]==='H')spots.push([x,y]);
  S.picks.forEach((p,i)=>{const def=HEROES.find(h=>h.id===p.id);S.cs.push(mkCreature(def,'hero',spots[i][0],spots[i][1],{owner:p.owner}))});
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=MAP[y][x];if(MON[ch]){const m=mkCreature(MON[ch],'mon',x,y,{inactive:1,group:room(x,y)});m.mesh.rotation.y=Math.random()*6.28;S.cs.push(m)}}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=MAP[y][x];if(MON[ch]){const m=mkCreature(MON[ch],'mon',x,y,{inactive:1,group:room(x,y),mkey:ch});m.mesh.rotation.y=Math.random()*6.28;S.cs.push(m)}}
  S.phase='play';S.combat=false;S.order=[];S.round=1;S.rests=1;S.sel=S.cs[0];S.ab=null;S.busy=false;S.pending=false;
  $('#select').classList.add('hide');$('#hud').classList.remove('hide');
  cam.th=.35;cam.ph=.88;cam.r=innerWidth<700?18:13;cam.ph=.8;cam.want={x:wx(4),z:wz(3)};
@@ -850,7 +901,7 @@ function startGame(){CID=0;S.cs=[];$('#log').innerHTML='';
 function makeThumbs(){const r2=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});r2.setSize(360,378);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;r2.toneMappingExposure=1.2;
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xfff0dd,0x302018,.7));const k=new THREE.DirectionalLight(0xffe6c0,1.3);k.position.set(2,3,3);sc.add(k);const rl=new THREE.DirectionalLight(0x9ab0ff,.6);rl.position.set(-3,2,-2);sc.add(rl);
  const cm=new THREE.PerspectiveCamera(30,360/378,.1,20);cm.position.set(.9,1.0,1.9);cm.lookAt(0,.52,0);
- for(const h of HEROES){const m=buildMini(h.look,'#e2b24f');m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
+ for(const h of HEROES){const m=useModels?buildModel(h.id,'#e2b24f'):buildMini(h.look,'#e2b24f');if(useModels){playAnim(m,MLOOK[h.id].idle||'Idle');m.userData.mixer.setTime(.4)}m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
  r2.dispose()}
 
 /* ================= LOOP ================= */
@@ -864,13 +915,15 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(cam.want){cam.tx+=(cam.want.x-cam.tx)*Math.min(1,dt*4);cam.tz+=(cam.want.z-cam.tz)*Math.min(1,dt*4);if(Math.abs(cam.want.x-cam.tx)+Math.abs(cam.want.z-cam.tz)<.01)cam.want=null}
  if(S.phase==='menu'||S.phase==='select')cam.th+=dt*.05;
  placeCam();
+ for(const c of S.cs)if(c.mesh.userData.mixer&&c.mesh.parent)c.mesh.userData.mixer.update(dt);
  for(const t of torchLights){t.L.intensity=t.b*(.85+.15*Math.sin(now*.011+t.ph)+.08*Math.sin(now*.037+t.ph*3));t.fl.scale.y=.9+.15*Math.sin(now*.02+t.ph)}
  curRing.scale.setScalar(1+.05*Math.sin(now*.005));
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];const a=(now-f.t0)/1300;if(a>=1){f.el.remove();floats.splice(i,1);continue}const v=f.p.clone();v.y+=a*.6;v.project(camera);f.el.style.left=(v.x*.5+.5)*innerWidth+'px';f.el.style.top=(-v.y*.5+.5)*innerHeight+'px';f.el.style.opacity=a<.7?1:(1-a)/.3}
  R.render(scene,camera)}
-try{makeThumbs()}catch(e){console.warn(e)}
-$('#load').remove();$('#menu').classList.remove('hide');
 requestAnimationFrame(loop);
+(async()=>{try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
+ try{makeThumbs()}catch(e){console.warn(e)}
+ $('#load').remove();$('#menu').classList.remove('hide')})();
 window.__G={S,camera,wx,wz,W,H,actor,validTargets,useAbility,endTurn,bfs,pathTo,walk,afterAction,canUse,tgtKind,mons,heroes,conscious,hlMeshes,cheb};
 }
 </script>
