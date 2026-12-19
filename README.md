@@ -8,6 +8,8 @@ A browser prototype of a turn-based fantasy dungeon crawler that looks like a re
 
 Play it at https://itsjustrauk.github.io/tabletop-dungeon/
 
+Online two player: choose **Play online**, copy the join link and send it to a friend. It uses PeerJS for a direct browser-to-browser connection (no game server). The host relays every move so both games stay in sync.
+
 Everything is in `index.html` (three.js r128 from cdnjs). Open it in a browser to run it locally.
 
 Miniatures: [KayKit Adventurers and Skeletons](https://kaylousberg.com) by Kay Lousberg, CC0.

@@ -52,6 +52,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card .stats b{color:var(--ink)}
 .card .bl{font-size:14px;color:#d8c9ae}
 .card ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mute)}
+#netbar{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:15px;color:var(--mute)}#netbar input{font:inherit;font-size:14px;background:#1a120c;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;width:min(420px,70vw)}#netbar .ok{color:var(--green);font-weight:700}#netbar .wait{color:var(--gold)}
 #select footer{position:sticky;bottom:0;display:flex;gap:10px;justify-content:flex-end;padding:14px 0;background:linear-gradient(transparent,rgba(10,6,4,.95) 40%)}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -130,13 +131,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
  <p>The dead have risen in the old cellars, and an orc warband led by an ogre chieftain is digging for what they guard. Pick your heroes, roll initiative, and clear the dungeon.</p>
  <div class="modes">
   <button class="mode" id="m1"><h3>Solo</h3><span>Pick 4 heroes and control the whole party.</span></button>
-  <button class="mode" id="m2"><h3>Two players</h3><span>Each player picks 2 heroes. Take turns on this screen.</span></button>
+  <button class="mode" id="m2"><h3>Two players, one screen</h3><span>Each player picks 2 heroes. Take turns on this computer.</span></button>
+  <button class="mode" id="m3"><h3>Play online</h3><span>Host a game and send a friend the join link. Each of you picks 2 heroes.</span></button>
  </div>
- <small>Prototype · D&amp;D 5e SRD-style rules · Online join by link comes next<br>Miniatures: KayKit by Kay Lousberg (CC0)</small>
+ <small id="netmsg"></small><small>Prototype · D&amp;D 5e SRD-style rules<br>Miniatures: KayKit by Kay Lousberg (CC0)</small>
 </div></div>
 
 <div id="select" class="overlay hide"><div class="wrap">
- <header><div><h2>Choose your party</h2><div id="pickinfo"></div></div>
+ <header><div><h2>Choose your party</h2><div id="pickinfo"></div><div id="netbar" class="hide"></div></div>
  <button class="btn" id="back">Back</button></header>
  <div class="roster" id="roster"></div>
  <footer><button class="btn" id="clearpick">Clear picks</button><button class="btn gold" id="go" disabled>Enter the dungeon</button></footer>
@@ -178,11 +180,13 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const d=n=>1+Math.floor(Math.random()*n);
+let rs=Math.random()*4294967296>>>0;const rng=()=>{rs=rs+0x6D2B79F5>>>0;let t=rs;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+const d=n=>1+Math.floor(rng()*n);
 const rollDice=(n,s)=>{let t=0;for(let i=0;i<n;i++)t+=d(s);return t};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const fmtD=a=>a[0]?`${a[0]}d${a[1]}${a[2]?(a[2]>0?'+':'')+a[2]:''}`:String(a[2]);
@@ -577,7 +581,8 @@ function faceTo(c,t){const a=Math.atan2(wx(t.x)-wx(c.x),wz(t.y)-wz(c.y));c.mesh.
 
 /* ================= ANIMATION ================= */
 const tweens=[];
-const tween=(dur,fn)=>new Promise(res=>tweens.push({t0:performance.now(),dur,fn,res}));
+const tween=(dur,fn)=>new Promise(res=>{if(document.hidden){fn(1);return res()}tweens.push({t0:performance.now(),dur,fn,res})});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const t of tweens.splice(0)){t.fn(1);t.res()}});
 const floats=[];
 function floatText(c,txt,color){const el=document.createElement('div');el.className='fl';el.textContent=txt;el.style.color=color;$('#floats').appendChild(el);floats.push({el,p:new THREE.Vector3(c.mesh.position.x,1.1*(c.def.look.scale||1),c.mesh.position.z),t0:performance.now()})}
 async function flash(c,hex){const ms=c.mesh.userData.mats;const e=col(hex);for(const m of ms){m.userData.e0=m.userData.e0||m.emissive.clone();m.emissive.copy(e)}await sleep(160);for(const m of ms)m.emissive.copy(m.userData.e0)}
@@ -726,7 +731,7 @@ async function startCombat(){
 function endCombat(){S.combat=false;S.order=[];
  for(const h of heroes()){if(!h.dead&&h.hp<=0){h.stable=1}h.cond.reckless=0;h.swings=0}
  log('The fighting stops. Explore on, or take a short rest.','sys');banner('Combat over');
- if(!S.sel||!conscious(S.sel))S.sel=heroes().find(conscious);renderAll()}
+ if(!S.sel||!conscious(S.sel))S.sel=heroes().find(h=>conscious(h)&&mine(h))||heroes().find(conscious);renderAll()}
 async function beginTurn(){
  if(S.phase!=='play')return;
  if(checkEnd())return;
@@ -745,7 +750,7 @@ async function beginTurn(){
    else{if(r===1)c.ds.f+=2;else if(r<10)c.ds.f++;else c.ds.s++;dice(String(r),`Death save · ${c.ds.s} success, ${c.ds.f} fail`,r>=10?'':'f');log(`${nm(c)} death save: ${r}. (${c.ds.s} successes, ${c.ds.f} failures)`);
     if(c.ds.f>=3)await die(c);else if(c.ds.s>=3){c.stable=1;log(`${nm(c)} is stable.`,'heal')}await sleep(900);return endTurn()}}
   S.ab=null;
-  const who=S.players===2?`Player ${c.owner}: ${c.name.split(' ')[0]}`:`${c.name.split(' ')[0]}'s turn`;
+  const who=NET.role?(mine(c)?`Your turn: ${c.name.split(' ')[0]}`:`Friend's turn: ${c.name.split(' ')[0]}`):S.players===2?`Player ${c.owner}: ${c.name.split(' ')[0]}`:`${c.name.split(' ')[0]}'s turn`;
   banner(who,c.owner===2?'p2':'',1000);renderAll()}
  else{
   S.busy=true;renderAll();focusOn(c);await sleep(350);
@@ -805,20 +810,36 @@ function refreshHL(){clearHL();const c=actor();const p=S.hover;
    if(p&&!p.c&&(p.x+','+p.y) in P.dist)for(const [x,y] of pathTo(P,p.x+','+p.y))setHL(x,y,'path')}}
  if(p&&!HL[p.x+','+p.y]?.visible)setHL(p.x,p.y,'hover')}
 async function click(e){if(S.phase!=='play'||S.busy)return;const p=pick(e);if(!p)return;const c=actor();
- if(!S.combat&&p.c&&p.c.side==='hero'&&!S.ab){if(conscious(p.c)){S.sel=p.c;renderAll()}return}
- if(!controllable(c))return;
- if(S.ab){const vt=validTargets(c,S.ab);const t=vt.find(t=>t.x===p.x&&t.y===p.y);if(!t)return;
-  if(!S.combat&&tgtKind(S.ab)!=='ally'&&tgtKind(S.ab)!=='spot'){const g=t.c?t.c.group:null;if(g&&t.c.inactive)activate(g,true);
-   if(tgtKind(S.ab)==='area')for(const a of areaTiles(t.x,t.y,S.ab.radius)){const o=occ(a.x,a.y);if(o&&o.inactive)activate(o.group,true)}
-   log(`${nm(c)} strikes first. The enemy is caught by surprise!`,'sys')}
-  return useAbility(c,S.ab,t)}
+ if(!S.combat&&p.c&&p.c.side==='hero'&&!S.ab){if(conscious(p.c)&&mine(p.c)){S.sel=p.c;renderAll()}return}
+ if(!controllable(c)||!mine(c))return;
+ if(S.ab){const vt=validTargets(c,S.ab);const t=vt.find(t=>t.x===p.x&&t.y===p.y);if(!t)return;const ab=S.ab;S.ab=null;renderAll();return send({k:'ab',cid:c.cid,ab:ab.id,x:t.x,y:t.y})}
  if(p.c)return;
- const P=bfs(c,moveBudget(c));const k=p.x+','+p.y;if(!(k in P.dist))return;
- const path=pathTo(P,k);S.busy=true;clearHL();
- const before=c.x+','+c.y;const stopped=await walk(c,path);
- if(S.combat){c.moveLeft-=P.dist[c.x+','+c.y]??path.length}
- if(stopped)log(`${nm(c)} spots enemies and stops.`,'sys');
- await afterAction()}
+ const P=bfs(c,moveBudget(c));if(!((p.x+','+p.y) in P.dist))return;
+ send({k:'move',cid:c.cid,x:p.x,y:p.y})}
+/* ---- command execution (same on every client, in the same order) ---- */
+async function exec(cmd){const c=S.cs.find(x=>x.cid===cmd.cid);
+ if(cmd.k==='end'){const a=actor();if(S.combat&&controllable(a))endTurn();return}
+ if(cmd.k==='rest'){if(!S.combat&&S.rests>0)doRest();return}
+ if(!c||!conscious(c)||S.combat&&actor()!==c)return;
+ if(cmd.k==='tog'){c.toggles[cmd.ab]=!c.toggles[cmd.ab];renderAll();return}
+ if(cmd.k==='ab'){const ab=c.def.abilities.find(a=>a.id===cmd.ab);if(!ab||!canUse(c,ab))return;
+  if(tgtKind(ab)==='self')return useAbility(c,ab,null);
+  const t=validTargets(c,ab).find(t=>t.x===cmd.x&&t.y===cmd.y);if(!t)return;
+  if(!S.combat&&tgtKind(ab)!=='ally'&&tgtKind(ab)!=='spot'){const g=t.c?t.c.group:null;if(g&&t.c.inactive)activate(g,true);
+   if(tgtKind(ab)==='area')for(const a of areaTiles(t.x,t.y,ab.radius)){const o=occ(a.x,a.y);if(o&&o.inactive)activate(o.group,true)}
+   if(S.pending)log(`${nm(c)} strikes first. The enemy is caught by surprise!`,'sys')}
+  return useAbility(c,ab,t)}
+ if(cmd.k==='move'){const P=bfs(c,moveBudget(c));const k=cmd.x+','+cmd.y;if(!(k in P.dist)||occ(cmd.x,cmd.y))return;
+  const path=pathTo(P,k);S.busy=true;clearHL();const stopped=await walk(c,path);
+  if(S.combat){c.moveLeft-=P.dist[c.x+','+c.y]??path.length}
+  if(stopped)log(`${nm(c)} spots enemies and stops.`,'sys');
+  await afterAction()}}
+const Q=[];let qRun=false;
+const quiet=()=>S.phase==='play'&&!S.busy&&(!S.combat||controllable(actor()));
+async function pump(){if(qRun)return;qRun=true;try{while(Q.length&&quiet()){const cmd=Q.shift();await exec(cmd);await sleep(0)}}catch(e){console.error(e)}qRun=false}
+setInterval(pump,60);
+function send(cmd){if(NET.role==='guest'){NET.conn&&NET.conn.send({t:'cmd',cmd});return}if(NET.role==='host')NET.conn&&NET.conn.send({t:'cmd',cmd});Q.push(cmd);pump()}
+const mine=c=>!NET.role||c.owner===NET.me;
 function cancel(){if(S.ab){S.ab=null;renderAll()}}
 
 /* ================= RENDER HUD ================= */
@@ -828,7 +849,7 @@ function renderAll(){renderOrder();renderPanel();refreshHL();
  $('#round').textContent=S.combat?`Round ${S.round}`:'Exploring'}
 function renderOrder(){const list=S.combat?S.order:heroes();const cur=actor();
  $('#order').innerHTML=list.map(c=>`<div class="chip ${c.side==='mon'?'m':''} ${c===cur?'cur':''} ${conscious(c)?'':'down'}" data-cid="${c.cid}"><div class="n">${esc(c.name.split(' ')[0])}${c.side==='mon'&&c.def.boss?' (boss)':''}</div><div class="i">${S.combat?'Init '+c.init+' · ':''}${c.hp}/${c.max} HP${c.temp?' +'+c.temp:''}</div><div class="hp"><i style="width:${Math.max(0,c.hp/c.max*100)}%"></i></div></div>`).join('');
- $('#order').querySelectorAll('.chip').forEach(el=>el.onclick=()=>{const c=S.cs.find(x=>x.cid==el.dataset.cid);if(!c)return;if(!S.combat&&c.side==='hero'&&conscious(c)&&!S.busy){S.sel=c;renderAll()}focusOn(c)})}
+ $('#order').querySelectorAll('.chip').forEach(el=>el.onclick=()=>{const c=S.cs.find(x=>x.cid==el.dataset.cid);if(!c)return;if(!S.combat&&c.side==='hero'&&conscious(c)&&!S.busy&&mine(c)){S.sel=c;renderAll()}focusOn(c)})}
 function renderPanel(){const c=actor();const A=$('#abils');
  const hint=$('#hint');
  $('#rest').classList.toggle('hide',S.combat);$('#rest').disabled=S.busy||S.rests<=0;$('#rest').textContent=`Short rest (${S.rests})`;
@@ -840,7 +861,8 @@ function renderPanel(){const c=actor();const A=$('#abils');
  if(c.side==='hero'&&S.combat)res.innerHTML=`<span class="${c.actionUsed&&!(c.swings>0)?'off':'on'}">Action${c.swings>0?' ('+c.swings+' attack left)':''}</span><span class="${c.bonusUsed?'off':'on'}">Bonus</span>${c.cond.raging>0?'<span class="on">Raging '+c.cond.raging+'</span>':''}${c.cond.guardians>0?'<span class="on">Guardians '+c.cond.guardians+'</span>':''}${c.cond.shield>0?'<span class="on">Shield '+c.cond.shield+'</span>':''}${c.cond.inspired?'<span class="on">Inspired</span>':''}`;
  else res.innerHTML=c.side==='hero'?`<span>${esc(c.def.passives.join(' · '))}</span>`:'';
  if(c.side!=='hero'){A.innerHTML='';hint.textContent=`${c.name} is acting…`;$('#endturn').disabled=true;return}
- A.innerHTML=c.def.abilities.map((ab,i)=>{const ok=!S.busy&&canUse(c,ab)&&conscious(c);const tog=ab.kind==='toggle'&&c.toggles[ab.id];
+ if(!mine(c)){A.innerHTML='';hint.textContent=`Your friend is playing ${c.name.split(' ')[0]}'s turn…`;$('#endturn').disabled=true;$('#endturn').classList.toggle('hide',!S.combat);return}
+ A.innerHTML=c.def.abilities.map((ab,i)=>{const ok=!S.busy&&canUse(c,ab)&&conscious(c)&&(!S.combat||controllable(c));const tog=ab.kind==='toggle'&&c.toggles[ab.id];
   const u=ab.uses?` · ${c.uses[ab.id]} left`:'';const sub=ab.dmg?fmtD(ab.dmg)+(ab.hits>1?' ×'+ab.hits:''):ab.heal?'heal '+fmtD(ab.heal):'';
   return `<button class="ab ${ab.cost} ${S.ab===ab?'sel':''} ${tog?'tog':''}" data-i="${i}" ${ok?'':'disabled'} title="${esc(ab.desc)}"><span class="k">${i+1} · ${ab.cost==='action'?'Action':ab.cost==='bonus'?'Bonus':'Free'}</span>${esc(ab.name)}${tog?' (on)':''}<small>${esc(sub)}${esc(u)}</small></button>`}).join('');
  A.querySelectorAll('.ab').forEach(b=>b.onclick=()=>{const ab=c.def.abilities[+b.dataset.i];onAbility(c,ab)});
@@ -851,19 +873,22 @@ function renderPanel(){const c=actor();const A=$('#abils');
  else if(S.ab)hint.innerHTML=`<b>${esc(S.ab.name)}:</b> ${esc(S.ab.desc)} Click a highlighted target. Right-click or Esc to cancel.`;
  else if(!S.combat)hint.textContent=`Exploring with ${c.name.split(' ')[0]}. Click a tile to move, click another hero to switch, or attack an unaware enemy to ambush it.`;
  else hint.textContent=`Click a blue tile to move (${Math.max(0,c.moveLeft)} left), pick an ability, or end your turn. Hover an ability for details.`}
-function onAbility(c,ab){if(S.busy)return;
- if(ab.kind==='toggle'){c.toggles[ab.id]=!c.toggles[ab.id];renderAll();return}
- if(tgtKind(ab)==='self'){useAbility(c,ab,null);return}
+function onAbility(c,ab){if(S.busy||!mine(c))return;
+ if(ab.kind==='toggle'){send({k:'tog',cid:c.cid,ab:ab.id});return}
+ if(tgtKind(ab)==='self'){send({k:'ab',cid:c.cid,ab:ab.id});return}
  S.ab=S.ab===ab?null:ab;renderAll()}
 
-$('#endturn').onclick=()=>{if(S.busy)return;const c=actor();if(!controllable(c))return;endTurn()};
-$('#rest').onclick=async()=>{if(S.combat||S.rests<=0||S.busy)return;S.rests--;
+$('#endturn').onclick=()=>{if(S.busy)return;const c=actor();if(!controllable(c)||!mine(c))return;send({k:'end'})};
+$('#rest').onclick=()=>{if(S.combat||S.rests<=0||S.busy)return;send({k:'rest'})};
+function doRest(){S.rests--;
  for(const h of heroes()){if(h.dead)continue;const was=h.hp;h.hp=Math.min(h.max,Math.max(h.hp,0)+Math.ceil(h.max/2));if(was<=0){h.stable=0;h.ds={s:0,f:0};rise(h)}floatText(h,'+'+(h.hp-was),'#7aff8a');
   for(const a of h.def.abilities)if(['surge','selfheal'].includes(a.kind)||a.id==='hw')h.uses[a.id]=a.uses}
  log('The party takes a short rest. Everyone recovers half their HP, and Second Wind, Action Surge and Healing Word are restored.','heal');banner('Short rest');renderAll()};
 $('#logbtn').onclick=()=>{const L=$('#log');if(innerWidth<=820)L.classList.toggle('mob');else L.classList.toggle('closed')};
 $('#helpbtn').onclick=()=>$('#help').classList.remove('hide');$('#closehelp').onclick=()=>$('#help').classList.add('hide');
-$('#restart').onclick=()=>{$('#end').classList.add('hide');toMenu()};$('#again').onclick=()=>{$('#end').classList.add('hide');toMenu()};
+$('#restart').onclick=()=>again();$('#again').onclick=()=>again();
+function again(fromNet){$('#end').classList.add('hide');if(NET.role&&NET.conn&&NET.conn.open){if(!fromNet)NET.conn.send({t:'again'});clearBoard();openSelect(2,true);return}toMenu()}
+function clearBoard(){for(const c of S.cs)scene.remove(c.mesh);S.cs=[];S.phase='select';$('#hud').classList.add('hide');clearHL();curRing.visible=false;Q.length=0}
 
 function finish(win){if(S.phase!=='play')return;S.phase='over';S.busy=false;if(win)for(const h of heroes())if(conscious(h)&&h.mesh.userData.mixer)playAnim(h.mesh,'Cheer');
  setTimeout(()=>{$('#endt').textContent=win?'Victory!':'Defeat';const alive=heroes().filter(h=>!h.dead).length;
@@ -871,27 +896,72 @@ function finish(win){if(S.phase!=='play')return;S.phase='over';S.busy=false;if(w
 
 /* ================= MENU / SELECT ================= */
 function toMenu(){for(const c of S.cs)scene.remove(c.mesh);S.cs=[];S.phase='menu';$('#hud').classList.add('hide');$('#select').classList.add('hide');$('#menu').classList.remove('hide');clearHL();curRing.visible=false}
-$('#m1').onclick=()=>openSelect(1);$('#m2').onclick=()=>openSelect(2);
-$('#back').onclick=()=>{$('#select').classList.add('hide');$('#menu').classList.remove('hide')};
+$('#m1').onclick=()=>openSelect(1);
+/* ================= ONLINE (PeerJS, host relays commands) ================= */
+const NET={role:null,me:1,peer:null,conn:null,id:''};
+const qs=new URLSearchParams(location.search);
+function peerOpts(){const h=qs.get('peerhost');if(!h)return{debug:0};const [host,port]=h.split(':');return{host,port:+port||9000,path:'/',secure:false,debug:0}}
+function netMsg(t){$('#netmsg').textContent=t}
+function renderNet(){const b=$('#netbar');if(!NET.role){b.classList.add('hide');return}b.classList.remove('hide');
+ if(NET.role==='host'){const link=location.origin+location.pathname+'?join='+encodeURIComponent(NET.id)+(qs.get('peerhost')?'&peerhost='+qs.get('peerhost'):'');
+  b.innerHTML=NET.id?`<span>Send your friend this link:</span><input id="joinlink" readonly value="${esc(link)}"><button class="btn" id="copylink">Copy link</button><span class="${NET.conn&&NET.conn.open?'ok':'wait'}">${NET.conn&&NET.conn.open?'Friend connected':'Waiting for your friend to join…'}</span>`:'<span class="wait">Setting up your game…</span>';
+  const cb=$('#copylink');if(cb)cb.onclick=async()=>{try{await navigator.clipboard.writeText($('#joinlink').value);cb.textContent='Copied'}catch(e){$('#joinlink').select()}}}
+ else b.innerHTML=`<span class="${NET.conn&&NET.conn.open?'ok':'wait'}">${NET.conn&&NET.conn.open?'Connected to host. Pick your 2 heroes, then the host starts the game.':'Connecting to host…'}</span>`}
+function netClose(){try{NET.conn&&NET.conn.close()}catch(e){}try{NET.peer&&NET.peer.destroy()}catch(e){}Object.assign(NET,{role:null,me:1,peer:null,conn:null,id:''})}
+function hostGame(){if(!window.Peer){netMsg('Online play could not load here. Open the game from its own web address to play online.');return}
+ netClose();NET.role='host';NET.me=1;openSelect(2,true);
+ const peer=new Peer(undefined,peerOpts());NET.peer=peer;
+ peer.on('open',id=>{NET.id=id;renderNet()});
+ peer.on('error',e=>{netMsg('Online error: '+e.type);renderNet()});
+ peer.on('connection',conn=>{if(NET.conn&&NET.conn.open){conn.close();return}NET.conn=conn;wire(conn)})}
+function joinGame(id){if(!window.Peer){netMsg('Online play could not load here.');return}
+ NET.role='guest';NET.me=2;$('#load')&&0;openSelect(2,true);
+ const peer=new Peer(undefined,peerOpts());NET.peer=peer;
+ peer.on('open',()=>{const conn=peer.connect(id,{reliable:true});NET.conn=conn;wire(conn)});
+ peer.on('error',e=>{$('#netbar').innerHTML=`<span class="wait">Could not reach the host (${esc(e.type)}). Ask them for a fresh link.</span>`})}
+function wire(conn){
+ conn.on('open',()=>{renderNet();renderRoster();if(NET.role==='host')conn.send({t:'picks',picks:S.picks})});
+ conn.on('close',()=>{banner('Your friend disconnected','m',2500);log('Your friend disconnected.','crit');NET.conn=null;renderNet();renderRoster()});
+ conn.on('data',m=>{if(!m||typeof m!=='object')return;
+  if(NET.role==='host'){
+   if(m.t==='pick'){applyPick(m.id,2);broadcastPicks()}
+   if(m.t==='cmd'&&m.cmd&&typeof m.cmd.k==='string'){const c=S.cs.find(x=>x.cid===m.cmd.cid);if(c&&c.owner!==2)return;conn.send({t:'cmd',cmd:m.cmd});Q.push(m.cmd);pump()}
+   if(m.t==='again')again(true)}
+  else{
+   if(m.t==='picks'&&Array.isArray(m.picks)){S.picks=m.picks.filter(p=>HEROES.some(h=>h.id===p.id));renderRoster()}
+   if(m.t==='start'){S.picks=m.picks;startGame(m.seed)}
+   if(m.t==='cmd'&&m.cmd){Q.push(m.cmd);pump()}
+   if(m.t==='again')again(true)}})}
+function applyPick(id,owner){if(!HEROES.some(h=>h.id===id))return;const i=S.picks.findIndex(p=>p.id===id);
+ if(i>=0){if(S.picks[i].owner===owner)S.picks.splice(i,1);return}
+ if(S.picks.filter(p=>p.owner===owner).length<2)S.picks.push({id,owner});
+ S.picks.sort((a,b)=>a.owner-b.owner)}
+function broadcastPicks(){renderRoster();if(NET.conn&&NET.conn.open)NET.conn.send({t:'picks',picks:S.picks})}
+function netPick(id){if(NET.role==='host'){applyPick(id,1);broadcastPicks()}else if(NET.conn&&NET.conn.open)NET.conn.send({t:'pick',id})}
+$('#m3').onclick=hostGame;
+$('#m2').onclick=()=>openSelect(2);
+$('#back').onclick=()=>{if(NET.role)netClose();$('#select').classList.add('hide');$('#menu').classList.remove('hide')};
 $('#clearpick').onclick=()=>{S.picks=[];renderRoster()};
-function openSelect(n){S.players=n;S.picks=[];$('#menu').classList.add('hide');$('#select').classList.remove('hide');renderRoster()}
+function openSelect(n,keepNet){S.players=n;S.picks=[];if(!keepNet&&NET.role)netClose();$('#menu').classList.add('hide');$('#select').classList.remove('hide');$('#netbar').classList.toggle('hide',!NET.role);renderNet();renderRoster()}
 function renderRoster(){const n=S.picks.length;
  $('#roster').innerHTML=HEROES.map(h=>{const p=S.picks.find(p=>p.id===h.id);const ow=p?p.owner:0;
   return `<button class="card ${ow===1?'p1':ow===2?'p2':''}" data-id="${h.id}"><img src="${thumbs[h.id]||''}" alt="${esc(h.name)} miniature"><span class="tag ${h.role}">${h.role}</span>${ow?`<span class="who ${ow===2?'p2':''}">${S.players===2?'P'+ow:'Picked'}</span>`:''}
   <div class="txt"><h3>${esc(h.name)}</h3><div class="cls">${esc(h.race)} ${esc(h.cls)} · ${esc(h.sub)}</div><div class="stats"><span>HP <b>${h.hp}</b></span><span>AC <b>${h.ac}</b></span><span>Speed <b>${h.speed}</b></span></div><div class="bl">${esc(h.blurb)}</div><ul>${h.abilities.map(a=>`<li>${esc(a.name)}</li>`).join('')}</ul></div></button>`}).join('');
  $('#roster').querySelectorAll('.card').forEach(b=>b.onclick=()=>{const id=b.dataset.id;const i=S.picks.findIndex(p=>p.id===id);
+  if(NET.role){netPick(id);return}
   if(i>=0)S.picks.splice(i,1);else if(S.picks.length<4){const owner=S.players===2?(S.picks.filter(p=>p.owner===1).length<2?1:2):1;S.picks.push({id,owner})}renderRoster()});
  const info=$('#pickinfo');
  if(S.players===1)info.innerHTML=`Solo: pick <b>4 heroes</b>. ${n}/4 chosen. A mix of tank, healer and damage works best.`;
+ else if(NET.role){const mineN=S.picks.filter(p=>p.owner===NET.me).length,theirs=S.picks.length-mineN;info.innerHTML=`You are <b class="${NET.me===2?'p2':''}">Player ${NET.me}</b>. Pick 2 heroes (${mineN}/2). Your friend has picked ${theirs}/2.`}
  else{const p1=S.picks.filter(p=>p.owner===1).length,p2=S.picks.filter(p=>p.owner===2).length;info.innerHTML=p1<2?`<b>Player 1</b>, pick 2 heroes (${p1}/2).`:p2<2?`<b class="p2">Player 2</b>, pick 2 heroes (${p2}/2).`:'Both players are ready.'}
- $('#go').disabled=S.picks.length!==4}
-$('#go').onclick=startGame;
+ $('#go').disabled=S.picks.length!==4||NET.role==='guest'||(NET.role==='host'&&!(NET.conn&&NET.conn.open));$('#go').textContent=NET.role==='guest'?'Host starts the game':'Enter the dungeon';$('#clearpick').classList.toggle('hide',!!NET.role)}
+$('#go').onclick=()=>{if(NET.role==='host'){const seed=Math.random()*4294967296>>>0;NET.conn.send({t:'start',seed,picks:S.picks});startGame(seed)}else startGame()};
 
-function startGame(){CID=0;S.cs=[];$('#log').innerHTML='';
+function startGame(seed){if(seed!==undefined)rs=seed>>>0;CID=0;S.cs=[];$('#log').innerHTML='';
  const spots=[];for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(MAP[y][x]==='H')spots.push([x,y]);
  S.picks.forEach((p,i)=>{const def=HEROES.find(h=>h.id===p.id);S.cs.push(mkCreature(def,'hero',spots[i][0],spots[i][1],{owner:p.owner}))});
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=MAP[y][x];if(MON[ch]){const m=mkCreature(MON[ch],'mon',x,y,{inactive:1,group:room(x,y),mkey:ch});m.mesh.rotation.y=Math.random()*6.28;S.cs.push(m)}}
- S.phase='play';S.combat=false;S.order=[];S.round=1;S.rests=1;S.sel=S.cs[0];S.ab=null;S.busy=false;S.pending=false;
+ S.phase='play';S.combat=false;S.order=[];S.round=1;S.rests=1;S.sel=heroes().find(mine)||S.cs[0];S.ab=null;Q.length=0;S.busy=false;S.pending=false;
  $('#select').classList.add('hide');$('#hud').classList.remove('hide');
  cam.th=.35;cam.ph=.88;cam.r=innerWidth<700?18:13;cam.ph=.8;cam.want={x:wx(4),z:wz(3)};
  log('Your party enters the cellar. Find and defeat Grukk the Ogre Chief.','sys');
@@ -923,8 +993,8 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
 requestAnimationFrame(loop);
 (async()=>{try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
  try{makeThumbs()}catch(e){console.warn(e)}
- $('#load').remove();$('#menu').classList.remove('hide')})();
-window.__G={S,camera,wx,wz,W,H,actor,validTargets,useAbility,endTurn,bfs,pathTo,walk,afterAction,canUse,tgtKind,mons,heroes,conscious,hlMeshes,cheb};
+ $('#load').remove();const j=qs.get('join');if(j)joinGame(j);else $('#menu').classList.remove('hide')})();
+window.__G={send:(...a)=>send(...a),mine:c=>mine(c),quiet:()=>quiet(),Q,S,camera,wx,wz,W,H,actor,validTargets,useAbility,endTurn,bfs,pathTo,walk,afterAction,canUse,tgtKind,mons,heroes,conscious,hlMeshes,cheb};
 }
 </script>
 </body></html>
