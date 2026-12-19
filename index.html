@@ -983,7 +983,7 @@ async function click(e){if(S.phase!=='play'||S.busy)return;const p=pick(e);if(!p
  send({k:'move',cid:c.cid,x:p.x,y:p.y})}
 /* ---- command execution (same on every client, in the same order) ---- */
 async function exec(cmd){const c=S.cs.find(x=>x.cid===cmd.cid);
- if(cmd.k==='end'){const a=actor();if(S.combat&&controllable(a))endTurn();return}
+ if(cmd.k==='end'){const a=actor();if(S.combat&&controllable(a)&&(cmd.cid==null||a.cid===cmd.cid))endTurn();return}
  if(cmd.k==='rest'){if(!S.combat&&S.rests>0)doRest();return}
  if(!c||!conscious(c)||S.combat&&actor()!==c)return;
  if(cmd.k==='loot')return lootClick({x:cmd.x,y:cmd.y},c);
@@ -1001,6 +1001,26 @@ async function exec(cmd){const c=S.cs.find(x=>x.cid===cmd.cid);
   if(stopped)log(`${nm(c)} spots enemies and stops.`,'sys');else if(!S.combat)await partyFollow(c);
   await afterAction()}}
 const Q=[];let qRun=false;
+setInterval(()=>{if(Q.length&&!qRun&&quiet())pump();syncCheck()},150);
+/* ---- sync check: when both screens are settled, the host's state wins ---- */
+const CF=['x','y','hp','max','temp','dead','gone','inactive','stable','cond','uses','toggles','ds','acted','actionUsed','bonusUsed','swings','swingKind','moveLeft','init','surprised','markedBy','sneaked','surged','dodged','group','ac','speed'];
+function snap(){return JSON.stringify({rs,turn:S.turn,round:S.round,combat:S.combat,order:S.order.map(c=>c.cid),rests:S.rests,pending:!!S.pending,opened:S.opened,gold:S.gold,items:S.items,grail:S.grail,grailHinted:S.grailHinted,seen:S.seen,
+ cs:S.cs.map(c=>{const o={cid:c.cid};for(const f of CF)o[f]=c[f];return o})})}
+let lastSnap='',hostSnap=null,syncT=0,stV='',stT=0;
+// settled = nothing queued or animating, and the state hasn't changed for a second
+function settled(){if(S.phase!=='play'||S.busy||qRun||Q.length&&quiet())return null;const v=snap(),n=performance.now();if(v!==stV){stV=v;stT=n;return null}return n-stT>(quiet()?1000:3000)?v:null}
+function syncCheck(){if(!NET.role||!NET.conn||!NET.conn.open||S.phase!=='play')return;
+ if(NET.role==='host'){const v=settled();if(!v||performance.now()-syncT<1500)return;if(v===lastSnap&&performance.now()-syncT<6000)return;lastSnap=v;syncT=performance.now();NET.conn.send({t:'sync',v});return}
+ if(hostSnap){const mine_=settled();if(!mine_)return;const v=hostSnap;hostSnap=null;if(v!==mine_)applySnap(v)}}
+function applySnap(v){const d=JSON.parse(v);console.warn('resync from host');Q.length=0;
+ rs=d.rs;Object.assign(S,{turn:d.turn,round:d.round,combat:d.combat,rests:d.rests,pending:d.pending,opened:d.opened,gold:d.gold,items:d.items,grail:d.grail,grailHinted:d.grailHinted,seen:d.seen});
+ for(const o of d.cs){const c=S.cs.find(x=>x.cid===o.cid);if(!c)continue;const wasGone=c.gone;for(const f of CF)c[f]=o[f];
+  c.mesh.position.set(wx(c.x),0,wz(c.y));if(c.gone&&!wasGone)scene.remove(c.mesh);if(!c.gone&&wasGone)scene.add(c.mesh)}
+ S.order=d.order.map(id=>S.cs.find(c=>c.cid===id)).filter(Boolean);
+ for(const k in S.opened){const C=LV.chests&&LV.chests[k];if(C){C.lock.visible=false;C.lid.rotation.x=-1.95;C.coins.visible=true;if(C.card){C.g.visible=false;C.card.visible=true}}}
+ if(!S.sel||!conscious(S.sel)||!mine(S.sel))S.sel=heroes().find(h=>conscious(h)&&mine(h))||S.sel;
+ renderLoot&&renderLoot();renderAll();log('Screens re-synced with the host.','sys');
+ const a=actor();if(S.combat&&a&&a.side==='mon'){S.busy=false;beginTurn()}}
 const quiet=()=>S.phase==='play'&&!S.busy&&(!S.combat||controllable(actor()));
 async function pump(){if(qRun)return;qRun=true;try{while(Q.length&&quiet()){const cmd=Q.shift();await exec(cmd);await sleep(0)}}catch(e){console.error(e)}qRun=false}
 setInterval(pump,60);
@@ -1046,7 +1066,7 @@ function onAbility(c,ab){if(S.busy||!mine(c))return;
  if(tgtKind(ab)==='self'){send({k:'ab',cid:c.cid,ab:ab.id});return}
  S.ab=S.ab===ab?null:ab;renderAll()}
 
-$('#endturn').onclick=()=>{if(S.busy)return;if(!S.combat){const hs=heroes().filter(h=>conscious(h)&&mine(h));if(hs.length){S.sel=hs[(hs.indexOf(S.sel)+1)%hs.length];focusOn(S.sel);renderAll()}return}const c=actor();if(!controllable(c)||!mine(c))return;send({k:'end'})};
+$('#endturn').onclick=()=>{if(S.busy)return;if(!S.combat){const hs=heroes().filter(h=>conscious(h)&&mine(h));if(hs.length){S.sel=hs[(hs.indexOf(S.sel)+1)%hs.length];focusOn(S.sel);renderAll()}return}const c=actor();if(!controllable(c)||!mine(c))return;send({k:'end',cid:c.cid})};
 $('#rest').onclick=()=>{if(S.combat||S.rests<=0||S.busy)return;send({k:'rest'})};
 function doRest(){S.rests--;
  for(const h of heroes()){if(h.dead)continue;const was=h.hp;h.hp=Math.min(h.max,Math.max(h.hp,0)+Math.ceil(h.max/2));if(was<=0){h.stable=0;h.ds={s:0,f:0};rise(h)}floatText(h,'+'+(h.hp-was),'#7aff8a');
@@ -1098,7 +1118,8 @@ function wire(conn){
   else{
    if(m.t==='picks'&&Array.isArray(m.picks)){S.picks=m.picks.filter(p=>HEROES.some(h=>h.id===p.id));renderRoster()}
    if(m.t==='start'){S.picks=m.picks;startGame(m.seed)}
-   if(m.t==='cmd'&&m.cmd){Q.push(m.cmd);pump()}
+   if(m.t==='cmd'&&m.cmd){hostSnap=null;Q.push(m.cmd);pump()}
+   if(m.t==='sync'&&typeof m.v==='string')hostSnap=m.v;
    if(m.t==='again')again(true)}})}
 function applyPick(id,owner){if(!HEROES.some(h=>h.id===id))return;const i=S.picks.findIndex(p=>p.id===id);
  if(i>=0){if(S.picks[i].owner===owner)S.picks.splice(i,1);return}
