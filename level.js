@@ -14,22 +14,22 @@ const map=[
 "####################################",
 "#.....$.####..........###.........$#",
 "#.......####..g.....a.###...s......#",
-"#.HH....####..........###..P....P..#",
-"#.HH....+..+....tt....###..........#",
-"#.......####..........+.+....kk....#",
-"#.......####.......g..###..........#",
+"#.HH....+..+..........###..P....P..#",
+"#.HH....+..+....tt....+.+..........#",
+"#.......+..+..........+.+....kk....#",
+"#.......####.......g..+.+..........#",
 "#cc....c####.........c###..P..B.P..#",
 "############c........c###.g......s.#",
 "#########################..........#",
-"##############################+#####",
-"##############################.#####",
-"#................a..##########+#####",
+"#############################+++####",
+"#############################...####",
+"#................a..#########+++####",
 "#.G.................####...........#",
 "#.....P....P....P...####.........a.#",
 "#.......g.........b.####...o.......#",
-"#...................####...........#",
+"#...................+..+...........#",
 "#.T.O...............+..+....tt.....#",
-"#...................####...........#",
+"#...................+..+...........#",
 "#.......g.........b.####.......o...#",
 "#.....P....P....P...####...........#",
 "#.$.................####.g........c#",
@@ -96,15 +96,17 @@ function decorate(A){
   g.position.set(wx(x)+dx*.47,.95,wz(y)+dz*.47);g.rotation.y=Math.atan2(dx,dz)+Math.PI;g.traverse(o=>o.castShadow=true);props.add(g)}
  function candles(x,z,n=3){for(let i=0;i<n;i++){const cx=x+(rnd()-.5)*.25,cz=z+(rnd()-.5)*.25,h=.08+rnd()*.12;cyl(.025,.028,h,mat('#efe6cf',{r:.5}),cx,h/2,cz,8);flame(cx,h+.03,cz,.35,'#ffd070','#ffb040')}}
 
- // doors: stone frame and an open wooden door
+ // doorways: a stone arch over each run of door tiles, with big double doors swung open against the walls
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(at(x,y)!=='+')continue;
-  const ns=SOLID.includes(at(x-1,y)||'#')&&SOLID.includes(at(x+1,y)||'#'); // wall runs east-west
-  const ax=ns?1:0,az=ns?0:1;const cx=wx(x),cz=wz(y);
-  for(const s of[-1,1])box(.14,.9,.14,M.stone,cx+ax*s*.48,.45,cz+az*s*.48);
-  box(ax?1.1:.16,.14,az?1.1:.16,M.stone,cx,.95,cz);
-  const leaf=box(ax?.08:.46,.78,az?.08:.46,M.wood,cx+ax*-.45+(az?.0:.0),.42,cz+az*-.45);
-  leaf.position.set(cx+(ns?-.47:.22),.42,cz+(ns?.22:-.47));
-  for(const yy of[.18,.66]){const st=box(ns?.09:.48,.04,ns?.48:.09,M.iron,leaf.position.x,yy,leaf.position.z)}}
+  const wl=c=>c==='+'||SOLID.includes(c||'#');const ew=wl(at(x-1,y))&&wl(at(x+1,y)); // the wall (and the door run) goes east-west
+  const ax=ew?1:0,az=ew?0:1;if(at(x-ax,y-az)==='+')continue; // only start a run once
+  let n=1;while(at(x+ax*n,y+az*n)==='+')n++;
+  const cx=wx(x)+ax*(n-1)/2,cz=wz(y)+az*(n-1)/2,half=n/2;
+  for(const s of[-1,1]){box(.2,1.0,.2,M.stone,cx+ax*s*(half+.02),.5,cz+az*s*(half+.02));box(.26,.08,.26,M.stone,cx+ax*s*(half+.02),1.02,cz+az*s*(half+.02))}
+  box(ax?n+.5:.24,.16,az?n+.5:.24,M.stone,cx,1.1,cz);
+  const len=Math.min(half,1.1);
+  for(const s of[-1,1]){const px=cx+ax*s*(half-.06),pz=cz+az*s*(half-.06);const lx=px+az*len/2,lz=pz+ax*len/2; // folded back along the passage
+   box(ax?.07:len,.82,az?.07:len,M.wood,lx,.43,lz);for(const yy of[.18,.68])box(ax?.09:len,.05,az?.09:len,M.iron,lx,yy,lz)}}
 
  // per-tile furniture
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const ch=at(x,y),X=wx(x),Z=wz(y);
