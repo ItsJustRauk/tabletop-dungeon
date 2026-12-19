@@ -57,7 +57,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 #hud>*{pointer-events:auto}
-#order{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 20px);overflow-x:auto;padding:4px}
+#order{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 640px);overflow-x:auto;padding:4px}
 .chip{flex:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px 9px;min-width:92px;font-size:13px;line-height:1.2}
 .chip.cur{border-color:#fff;box-shadow:0 0 12px rgba(255,230,170,.5)}
 .chip.m{border-color:#6b2a22}
@@ -117,6 +117,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:Cinzel,serif;color:var(--gold);font-size:22px;z-index:30;background:var(--bg)}
 
 /* ===== Stylized fantasy skin ===== */
+.card img[src*='standees/']{object-fit:contain;padding:8px 6px 0}
+#panel .me img[src*='standees/'],.chip img[src*='standees/']{object-fit:cover;object-position:50% 4%;background:radial-gradient(circle,#6a4a2a,#1a0f08)}
 :root{--gild:#c9993e;--gild2:#f1d088;--leather:#2a1a10;--leather2:#170d07;--parch:#efe0bd;--parch2:#d9c293;--inkd:#2b1a0e}
 .btn,#round,#loot,.chip,#panel,#log,#dice,.mode,.card,#end .box,#help .box{font-family:"Alegreya Sans",serif}
 .btn{font-family:Cinzel,serif;font-weight:800;letter-spacing:.04em;background:linear-gradient(180deg,#4a3220 0%,#2a1a10 55%,#1d120a 100%);border:1px solid var(--gild);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,220,150,.25),inset 0 0 0 2px #1a0f08,0 2px 0 #000,0 4px 10px rgba(0,0,0,.5);color:var(--gild2);text-shadow:0 1px 0 #000}
@@ -168,6 +170,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card h3{color:var(--gild2)}
 .card img{border-bottom:2px solid var(--gild)}
 @media(max-width:820px){
+ #order{max-width:calc(100% - 20px)}
  #log{width:auto;left:10px;top:auto;bottom:calc(100% - 100px);max-height:120px;display:none}
  #log.mob{display:block;top:60px;bottom:auto;max-height:40%}
  #panel{grid-template-columns:minmax(0,1fr) auto}
@@ -354,11 +357,11 @@ const HEROES=[
 
 /* ================= MONSTERS ================= */
 const MON={
- g:{name:'Skeleton Minion',undead:1,hp:7,ac:15,speed:6,init:2,sv:{dex:2,con:0,wis:-1},atks:[{name:'Bone Blade',range:1,atk:4,dmg:[1,6,2],type:'slashing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
+ g:{name:'Goblin',hp:7,ac:15,speed:6,init:2,sv:{dex:2,con:0,wis:-1},atks:[{name:'Scimitar',range:1,atk:4,dmg:[1,6,2],type:'slashing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
    look:{build:'m',scale:.7,skin:'#6f8f3a',hairStyle:'none',ears:'gob',cloth:'#5b4630',armor:'#4b3b2a',torso:'cloth',weapon:'scimitar',legs:'cloth'}},
- a:{name:'Skeleton Archer',undead:1,hp:7,ac:13,speed:6,init:2,ranged:1,sv:{dex:2,con:0,wis:-1},atks:[{name:'Dagger',range:1,atk:4,dmg:[1,4,2],type:'piercing'},{name:'Crossbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
+ a:{name:'Skeleton Archer',undead:1,hp:7,ac:13,speed:6,init:2,ranged:1,sv:{dex:2,con:0,wis:-1},atks:[{name:'Dagger',range:1,atk:4,dmg:[1,4,2],type:'piercing'},{name:'Shortbow',range:16,atk:4,dmg:[1,6,2],type:'piercing'}],
    look:{build:'m',scale:.7,skin:'#7c9a40',hairStyle:'none',ears:'gob',cloth:'#4e5a30',armor:'#4b3b2a',torso:'cloth',weapon:'bow',hood:1,cape:'#3f4a28',legs:'cloth'}},
- B:{name:'Skeleton Warrior',undead:1,hp:27,ac:16,speed:6,init:2,sv:{dex:2,con:1,wis:0},atks:[{name:'Bone Axe',range:1,atk:4,dmg:[2,8,2],type:'slashing'}],
+ B:{name:'Skeleton Warrior',undead:1,hp:27,ac:16,speed:6,init:2,sv:{dex:2,con:1,wis:0},atks:[{name:'Rusted Sword',range:1,atk:4,dmg:[2,8,2],type:'slashing'}],
    look:{build:'big',scale:1.1,skin:'#8a5a32',hair:'#5a3a1e',hairStyle:'short',ears:'gob',armor:'#3d3a36',cloth:'#4a3220',fur:'#6a4a2a',weapon:'morningstar',pauldrons:1}},
  s:{name:'Skeleton Mage',hp:13,ac:12,speed:6,init:2,ranged:1,undead:1,sv:{dex:2,con:2,wis:-1},atks:[{name:'Staff',range:1,atk:4,dmg:[1,6,2],type:'bludgeoning'},{name:'Bone Bolt',range:12,atk:4,dmg:[1,10,2],type:'necrotic',spell:1}],
    look:{build:'skel',skin:'#e4dcc6',cloth:'#3a3530',armor:'#6d6252',weapon:'bow',eyes:'#ff3b2f',hairStyle:'none',legs:'skin',torso:'skin'}},
@@ -629,7 +632,21 @@ function playAnim(g,name,once=false,fade=.18){const u=g.userData;if(!u.mixer)ret
 const idleOf=c=>c.mesh.userData.L&&c.mesh.userData.L.idle||'Idle';
 function once(c,name){const g=c.mesh,u=g.userData;if(!u.mixer)return Promise.resolve();const a=playAnim(g,name,true);if(!a)return Promise.resolve();
  return new Promise(r=>{const f=e=>{if(e.action===a){u.mixer.removeEventListener('finished',f);if(!c.dead&&c.hp>0&&u.cur===a)playAnim(g,idleOf(c));r()}};u.mixer.addEventListener('finished',f)})}
+/* ---- painted standees (Rauk's hero art) ---- */
+const STAND={};
+const SMON={g:{h:.95},a:{h:1.12},B:{h:1.22},o:{h:1.28},O:{h:1.95,r:.58}};
+async function loadStandees(){const L=new THREE.TextureLoader();const ids=[...HEROES.map(h=>h.id),...Object.keys(SMON).map(k=>'m_'+k)];await Promise.all(ids.map(id=>new Promise(res=>L.load('standees/'+id+'.webp',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=8;STAND[id]=t;res()},undefined,()=>res()))))}
+function buildStandee(id,rim,o={}){const t=STAND[id];const g=new THREE.Group();const mats=[];const R=o.r||.4;
+ const bm=mat('#161311',{r:.45});mats.push(bm);const base=new THREE.Mesh(new THREE.CylinderGeometry(R,R+.03,.06,32),bm);base.position.y=.03;base.castShadow=base.receiveShadow=true;g.add(base);
+ const rm=mat(rim,{r:.3,m:.6,e:rim,ei:.4});mats.push(rm);const ring=new THREE.Mesh(new THREE.TorusGeometry(R+.015,.022,8,48),rm);ring.rotation.x=Math.PI/2;ring.position.y=.062;g.add(ring);
+ const hgt=o.h||1.2,w=hgt*t.image.width/t.image.height;const geo=new THREE.PlaneGeometry(w,hgt);geo.translate(0,hgt/2,0);
+ const m=new THREE.MeshStandardMaterial({map:t,alphaTest:.5,side:THREE.DoubleSide,roughness:.85,emissive:new THREE.Color(.22,.22,.22),emissiveMap:t});mats.push(m);
+ const card=new THREE.Mesh(geo,m);card.castShadow=true;card.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:t,alphaTest:.5});
+ const body=new THREE.Group();body.position.y=.03;body.add(card);g.add(body);
+ g.userData={mats,body,bill:card};return g}
 function makeMini(c){const key=c.side==='hero'?c.def.id:c.mkey;const rim=c.side==='hero'?(c.owner===2?'#4fc3c9':'#e2b24f'):'#b3261e';
+ if(c.side==='hero'&&STAND[key])return buildStandee(key,rim);
+ if(c.side==='mon'&&STAND['m_'+key])return buildStandee('m_'+key,rim,SMON[key]);
  if(useModels&&MLOOK[key])return buildModel(key,rim);return buildMini(c.def.look,rim)}
 
 /* ================= CAMERA CONTROL ================= */
@@ -997,7 +1014,7 @@ function renderPanel(){const c=actor();const A=$('#abils');
  const hint=$('#hint');
  $('#rest').classList.toggle('hide',S.combat);$('#rest').disabled=S.busy||S.rests<=0;$('#rest').textContent=`Short rest (${S.rests})`;
  if(!c){A.innerHTML='';return}
- $('#pimg').src=thumbs[c.def.id]||'';$('#pimg').className=c.owner===2?'p2':'';
+ $('#pimg').src=thumbs[c.side==='hero'?c.def.id:'m_'+c.mkey]||'';$('#pimg').className=c.owner===2?'p2':'';
  $('#pname').textContent=c.side==='hero'?`${c.name} · ${c.def.cls}`:c.name;
  $('#pstat').innerHTML=`HP <b>${c.hp}/${c.max}</b>${c.temp?' (+'+c.temp+' temp)':''} · AC <b>${acOf(c)}</b> · Speed <b>${c.speed}</b>${S.combat&&c.side==='hero'?` · Move left <b>${Math.max(0,c.moveLeft)}</b>`:''}`;
  const res=$('#pres');
@@ -1116,8 +1133,8 @@ function startGame(seed){if(seed!==undefined)rs=seed>>>0;CID=0;S.cs=[];$('#log')
 function makeThumbs(){const r2=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,alpha:true});r2.setSize(360,378);r2.outputEncoding=THREE.sRGBEncoding;r2.toneMapping=THREE.ACESFilmicToneMapping;r2.toneMappingExposure=1.2;
  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xfff0dd,0x302018,.7));const k=new THREE.DirectionalLight(0xffe6c0,1.3);k.position.set(2,3,3);sc.add(k);const rl=new THREE.DirectionalLight(0x9ab0ff,.6);rl.position.set(-3,2,-2);sc.add(rl);
  const cm=new THREE.PerspectiveCamera(30,360/378,.1,20);cm.position.set(.9,1.0,1.9);cm.lookAt(0,.52,0);
- for(const h of HEROES){const m=useModels?buildModel(h.id,'#e2b24f'):buildMini(h.look,'#e2b24f');if(useModels){playAnim(m,MLOOK[h.id].idle||'Idle');m.userData.mixer.setTime(.4)}m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
- if(useModels){cm.position.set(.7,1.0,1.4);cm.lookAt(0,.75,0);for(const k in MON){if(!MLOOK[k])continue;const m=buildModel(k,'#b3261e');playAnim(m,MLOOK[k].idle||'Idle');m.userData.mixer.setTime(.4);m.rotation.y=.35;const sc2=(MLOOK[k].h||.95);m.scale.setScalar(.95/sc2);sc.add(m);r2.render(sc,cm);thumbs['m_'+k]=r2.domElement.toDataURL('image/png');sc.remove(m)}}
+ for(const h of HEROES){if(STAND[h.id]){thumbs[h.id]='standees/'+h.id+'.webp';continue}const m=useModels?buildModel(h.id,'#e2b24f'):buildMini(h.look,'#e2b24f');if(useModels){playAnim(m,MLOOK[h.id].idle||'Idle');m.userData.mixer.setTime(.4)}m.rotation.y=.35;sc.add(m);r2.render(sc,cm);thumbs[h.id]=r2.domElement.toDataURL('image/png');sc.remove(m)}
+ if(useModels){cm.position.set(.7,1.0,1.4);cm.lookAt(0,.75,0);for(const k in MON){if(STAND['m_'+k]){thumbs['m_'+k]='standees/m_'+k+'.webp';continue}if(!MLOOK[k])continue;const m=buildModel(k,'#b3261e');playAnim(m,MLOOK[k].idle||'Idle');m.userData.mixer.setTime(.4);m.rotation.y=.35;const sc2=(MLOOK[k].h||.95);m.scale.setScalar(.95/sc2);sc.add(m);r2.render(sc,cm);thumbs['m_'+k]=r2.domElement.toDataURL('image/png');sc.remove(m)}}
  r2.dispose()}
 
 /* ================= LOOP ================= */
@@ -1132,12 +1149,14 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/
  if(S.phase==='menu'||S.phase==='select')cam.th+=dt*.05;
  placeCam();
  for(const c of S.cs)if(c.mesh.userData.mixer&&c.mesh.parent)c.mesh.userData.mixer.update(dt);
+ for(const c of S.cs){const b=c.mesh.userData.bill;if(b)b.rotation.y=Math.atan2(camera.position.x-c.mesh.position.x,camera.position.z-c.mesh.position.z)-c.mesh.rotation.y}
  for(const t of torchLights){t.L.intensity=t.b*(.85+.15*Math.sin(now*.011+t.ph)+.08*Math.sin(now*.037+t.ph*3));t.fl.scale.y=.9+.15*Math.sin(now*.02+t.ph)}
  curRing.scale.setScalar(1+.05*Math.sin(now*.005));
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];const a=(now-f.t0)/1300;if(a>=1){f.el.remove();floats.splice(i,1);continue}const v=f.p.clone();v.y+=a*.6;v.project(camera);f.el.style.left=(v.x*.5+.5)*innerWidth+'px';f.el.style.top=(-v.y*.5+.5)*innerHeight+'px';f.el.style.opacity=a<.7?1:(1-a)/.3}
  R.render(scene,camera)}
 requestAnimationFrame(loop);
-(async()=>{try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
+(async()=>{try{await loadStandees()}catch(e){console.warn(e)}
+ try{await loadModels(p=>{$('#load').textContent=`Setting up the table… ${Math.round(p*100)}%`})}catch(e){console.warn('Models failed, using simple minis',e)}
  try{makeThumbs()}catch(e){console.warn(e)}
  $('#load').remove();const j=qs.get('join');if(j)joinGame(j);else $('#menu').classList.remove('hide')})();
 window.__G={send:(...a)=>send(...a),mine:c=>mine(c),quiet:()=>quiet(),Q,S,camera,wx,wz,W,H,actor,validTargets,useAbility,endTurn,bfs,pathTo,walk,afterAction,canUse,tgtKind,mons,heroes,conscious,hlMeshes,cheb};
